@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\FunEvents.Reservations.Domain\FunEvents.Reservations.Domain.csproj" />
+    <ProjectReference Include="..\..\FunEvents.ServiceDefaults\FunEvents.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+  </PropertyGroup>
+
+</Project>

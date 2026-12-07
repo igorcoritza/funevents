@@ -7,16 +7,38 @@ var catalogDb = sql.AddDatabase("catalogdb");
 var inventoryDb = sql.AddDatabase("inventorydb");
 var reservationsDb = sql.AddDatabase("reservationsdb");
 
+// Azure Service Bus (emulador local). Una cola por servicio consumidor.
+var bus = builder.AddAzureServiceBus("messaging").RunAsEmulator();
+// El nombre del recurso de Aspire debe ser único, por eso termina en "-queue"; la cola real se llama igual que el servicio.
+bus.AddServiceBusQueue("inventory-queue", queueName: "inventory");       // recibe ReservationRequested
+bus.AddServiceBusQueue("reservations-queue", queueName: "reservations"); // recibe StockReserved / StockRejected
+
 builder.AddDotnetProject("catalog", "../Catalog/FunEvents.Catalog.Api/FunEvents.Catalog.Api.csproj")
     .WithReference(catalogDb)
     .WaitFor(catalogDb);
 
-builder.AddDotnetProject("inventory", "../Inventory/FunEvents.Inventory.Api/FunEvents.Inventory.Api.csproj")
-    .WithReference(inventoryDb)
-    .WaitFor(inventoryDb);
+var inventory = builder.AddDotnetProject("inventory", "../Inventory/FunEvents.Inventory.Api/FunEvents.Inventory.Api.csproj")
+    .WithReference(inventoryDb).WaitFor(inventoryDb)
+    .WithReference(bus).WaitFor(bus);
 
-builder.AddDotnetProject("reservations", "../Reservations/FunEvents.Reservations.Api/FunEvents.Reservations.Api.csproj")
-    .WithReference(reservationsDb)
-    .WaitFor(reservationsDb);
+var reservations = builder.AddDotnetProject("reservations", "../Reservations/FunEvents.Reservations.Api/FunEvents.Reservations.Api.csproj")
+    .WithReference(reservationsDb).WaitFor(reservationsDb)
+    .WithReference(bus).WaitFor(bus);
+
+// Mismo proyecto (FunEvents.OutboxRelay), una instancia por servicio: cada una lee el outbox de SU base de datos.
+// Se escalan por separado con WithReplicas(n).
+var relayProject = "../FunEvents.OutboxRelay/FunEvents.OutboxRelay.csproj";
+
+builder.AddDotnetProject("inventory-relay", relayProject)
+    .WithReference(inventoryDb, connectionName: "outboxdb")
+    .WithReference(bus)
+    .WaitFor(inventory) // el servicio crea las tablas con sus migraciones
+    .WaitFor(bus);
+
+builder.AddDotnetProject("reservations-relay", relayProject)
+    .WithReference(reservationsDb, connectionName: "outboxdb")
+    .WithReference(bus)
+    .WaitFor(reservations)
+    .WaitFor(bus);
 
 builder.Build().Run();

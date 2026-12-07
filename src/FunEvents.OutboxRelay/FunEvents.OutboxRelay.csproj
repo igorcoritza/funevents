@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <UserSecretsId>dotnet-FunEvents.OutboxRelay-5700ca04-18fe-42c4-ba9e-9b0335ffa416</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Azure.Messaging.ServiceBus" Version="17.0.0" />
+    <PackageReference Include="Aspire.Microsoft.EntityFrameworkCore.SqlServer" Version="17.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.11" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FunEvents.Messaging\FunEvents.Messaging.csproj" />
+    <ProjectReference Include="..\FunEvents.ServiceDefaults\FunEvents.ServiceDefaults.csproj" />
+  </ItemGroup>
+</Project>

@@ -19,7 +19,7 @@ public static class EventEndpoints
                 .SingleOrDefaultAsync(ct);
 
             return ev is null
-                ? Results.Problem(title: "Evento no encontrado", detail: $"No existe el evento '{code}'.", statusCode: StatusCodes.Status404NotFound)
+                ? Results.Problem(title: "Event not found", detail: $"Event '{code}' does not exist.", statusCode: StatusCodes.Status404NotFound)
                 : Results.Ok(ev);
         });
     }

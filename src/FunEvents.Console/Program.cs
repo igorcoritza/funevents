@@ -9,8 +9,8 @@ using FunEvents.Contracts;
 var options = Options.Parse(args);
 if (options is null)
 {
-    Console.Error.WriteLine("Uso: --event <código> --user <código> --qty <1-10> [--api <url>]");
-    Console.Error.WriteLine("  --api por defecto: variable FUNEVENTS_API o http://localhost:5080");
+    Console.Error.WriteLine("Usage: --event <code> --user <code> --qty <1-10> [--api <url>]");
+    Console.Error.WriteLine("  --api defaults to the FUNEVENTS_API variable or http://localhost:5080");
     return 2;
 }
 
@@ -18,7 +18,7 @@ using var http = new HttpClient { BaseAddress = new Uri(options.Api), Timeout = 
 
 try
 {
-    Console.WriteLine($"Reservando {options.Quantity} entrada(s) del evento {options.Event} para {options.User}...");
+    Console.WriteLine($"Booking {options.Quantity} ticket(s) for event {options.Event} for {options.User}...");
 
     using var post = await http.PostAsJsonAsync(
         $"/v1/events/{Uri.EscapeDataString(options.Event)}/reservations",
@@ -28,7 +28,7 @@ try
         return await FailAsync(post);
 
     var reservation = (await post.Content.ReadFromJsonAsync<ReservationResponse>())!;
-    Console.WriteLine($"Reserva {reservation.Id} recibida (estado: {reservation.Status}). Esperando confirmación...");
+    Console.WriteLine($"Reservation {reservation.Id} received (status: {reservation.Status}). Waiting for confirmation...");
 
     // Confirmation is asynchronous (Inventory): poll until the reservation is no longer Pending.
     var deadline = DateTime.UtcNow.AddSeconds(options.TimeoutSeconds);
@@ -36,7 +36,7 @@ try
     {
         if (DateTime.UtcNow >= deadline)
         {
-            Console.Error.WriteLine($"Sigue pendiente tras {options.TimeoutSeconds} s. Consulta GET /v1/reservations/{reservation.Id} más tarde.");
+            Console.Error.WriteLine($"Still pending after {options.TimeoutSeconds} s. Check GET /v1/reservations/{reservation.Id} later.");
             return 2;
         }
 
@@ -48,21 +48,21 @@ try
 
     if (reservation.Status == "Confirmed")
     {
-        Console.WriteLine($"CONFIRMADA: {reservation.Quantity} entrada(s) de {reservation.EventCode} para {reservation.UserCode}. Reserva {reservation.Id}");
+        Console.WriteLine($"CONFIRMED: {reservation.Quantity} ticket(s) for {reservation.EventCode} for {reservation.UserCode}. Reservation {reservation.Id}");
         return 0;
     }
 
-    Console.Error.WriteLine($"RECHAZADA: {reservation.RejectionReason}. Reserva {reservation.Id}");
+    Console.Error.WriteLine($"REJECTED: {reservation.RejectionReason}. Reservation {reservation.Id}");
     return 1;
 }
 catch (HttpRequestException)
 {
-    Console.Error.WriteLine($"No se pudo conectar con {options.Api}. ¿Está arrancado el sistema (AppHost) y es correcta la URL (--api)?");
+    Console.Error.WriteLine($"Could not connect to {options.Api}. Is the system (AppHost) running and is the URL (--api) correct?");
     return 2;
 }
 catch (TaskCanceledException)
 {
-    Console.Error.WriteLine($"Tiempo de espera agotado hablando con {options.Api}.");
+    Console.Error.WriteLine($"Timed out talking to {options.Api}.");
     return 2;
 }
 

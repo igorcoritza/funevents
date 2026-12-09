@@ -29,9 +29,9 @@ public class ReservationRequestedHandler(InventoryDbContext db) : IMessageHandle
         var stock = await db.Stocks.SingleOrDefaultAsync(s => s.EventCode == code, ct);
 
         var granted = stock is not null && stock.TryReserve(msg.Quantity);
-        var reason = stock is null ? "Evento desconocido en inventario"
-                   : msg.Quantity <= 0 ? "Cantidad no válida"
-                   : "Sin entradas suficientes";
+        var reason = stock is null ? "Unknown event in inventory"
+                   : msg.Quantity <= 0 ? "Invalid quantity"
+                   : "Not enough tickets";
 
         db.Holds.Add(StockHold.Create(msg.ReservationId, code, msg.Quantity, granted));
 

@@ -16,9 +16,9 @@ public class Event
 
     public static Event Create(string code, string name, DateTime startsAtUtc, int capacity)
     {
-        if (string.IsNullOrWhiteSpace(code)) throw new DomainException("El código del evento es obligatorio.");
-        if (string.IsNullOrWhiteSpace(name)) throw new DomainException("El nombre del evento es obligatorio.");
-        if (capacity <= 0) throw new DomainException("El aforo debe ser mayor que cero.");
+        if (string.IsNullOrWhiteSpace(code)) throw new DomainException("The event code is required.");
+        if (string.IsNullOrWhiteSpace(name)) throw new DomainException("The event name is required.");
+        if (capacity <= 0) throw new DomainException("The capacity must be greater than zero.");
 
         return new Event { Code = code.Trim().ToUpperInvariant(), Name = name.Trim(), StartsAt = startsAtUtc, Capacity = capacity };
     }

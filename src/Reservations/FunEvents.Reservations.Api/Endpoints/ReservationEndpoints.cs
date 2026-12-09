@@ -16,11 +16,11 @@ public static class ReservationEndpoints
             string code, CreateReservationRequest request, ReservationsDbContext db, CatalogClient catalog, ILogger<Program> log, CancellationToken ct) =>
         {
             if (request.Quantity is < 1 or > Reservation.MaxQuantity)
-                return Problem(400, "Cantidad no válida", $"La cantidad debe estar entre 1 y {Reservation.MaxQuantity}.");
+                return Problem(400, "Invalid quantity", $"The quantity must be between 1 and {Reservation.MaxQuantity}.");
 
             var buyerCode = (request.UserCode ?? "").Trim().ToUpperInvariant();
             if (!await db.Buyers.AnyAsync(b => b.Code == buyerCode, ct))
-                return Problem(404, "Usuario no encontrado", $"No existe el usuario '{request.UserCode}'.");
+                return Problem(404, "User not found", $"User '{request.UserCode}' does not exist.");
 
             bool eventExists;
             try { eventExists = await catalog.EventExistsAsync(code, ct); }
@@ -28,10 +28,10 @@ public static class ReservationEndpoints
             {
                 // Catalog down, timeout or open circuit breaker (Polly): a dependency failure, not a 500.
                 log.LogWarning(ex, "Could not query Catalog for event {Code}", code);
-                return Problem(503, "Catálogo no disponible", "No se pudo comprobar el evento. Inténtalo de nuevo más tarde.");
+                return Problem(503, "Catalog unavailable", "The event could not be checked. Please try again later.");
             }
             if (!eventExists)
-                return Problem(404, "Evento no encontrado", $"No existe el evento '{code}'.");
+                return Problem(404, "Event not found", $"Event '{code}' does not exist.");
 
             var reservation = Reservation.Create(code, buyerCode, request.Quantity);
             db.Reservations.Add(reservation);
@@ -46,7 +46,7 @@ public static class ReservationEndpoints
         {
             var reservation = await db.Reservations.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id, ct);
             return reservation is null
-                ? Problem(404, "Reserva no encontrada", $"No existe la reserva '{id}'.")
+                ? Problem(404, "Reservation not found", $"Reservation '{id}' does not exist.")
                 : Results.Ok(ToResponse(reservation));
         });
     }

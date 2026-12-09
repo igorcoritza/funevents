@@ -14,7 +14,7 @@ public static class DbSeeder
 
         if (!await db.Buyers.AnyAsync())
         {
-            db.Buyers.AddRange(Buyer.Create("U001", "Ana García"), Buyer.Create("U002", "Luis Pérez"));
+            db.Buyers.AddRange(Buyer.Create("U001", "Ana Garcia"), Buyer.Create("U002", "Luis Perez"));
             await db.SaveChangesAsync();
         }
     }

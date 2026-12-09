@@ -15,8 +15,8 @@ public static class DbSeeder
         if (!await db.Events.AnyAsync())
         {
             db.Events.AddRange(
-                Event.Create("ROCK2026", "Festival Rock 2026", new DateTime(2026, 7, 10, 21, 0, 0, DateTimeKind.Utc), capacity: 100),
-                Event.Create("TEATRO2026", "Obra de teatro (aforo reducido)", new DateTime(2026, 9, 5, 20, 0, 0, DateTimeKind.Utc), capacity: 5));
+                Event.Create("ROCK2026", "Rock Festival 2026", new DateTime(2026, 7, 10, 21, 0, 0, DateTimeKind.Utc), capacity: 100),
+                Event.Create("TEATRO2026", "Theatre play (small capacity)", new DateTime(2026, 9, 5, 20, 0, 0, DateTimeKind.Utc), capacity: 5));
             await db.SaveChangesAsync();
         }
     }

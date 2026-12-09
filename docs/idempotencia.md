@@ -1,57 +1,59 @@
-# Idempotencia de los consumidores de Service Bus
+# Idempotency of the Service Bus consumers
 
-**Principio:** todo servicio que lee de una cola debe ser idempotente. Procesar un mensaje N veces
-debe dejar el sistema igual que procesarlo una vez.
+**Principle:** every service that reads from a queue must be idempotent. Processing a message N times
+must leave the system exactly as if it had been processed once.
 
-## Por qué es imprescindible
+## Why it is essential
 
-La entrega es *al menos una vez*, nunca *exactamente una*. Un mensaje puede llegar repetido porque:
+Delivery is *at least once*, never *exactly once*. A message can arrive repeated because:
 
-- el relay del outbox publica en Service Bus y se cae antes de marcar la fila como enviada: la republica;
-- el consumidor procesa y guarda, pero se cae antes de hacer `Complete`: Service Bus lo reentrega;
-- caduca el bloqueo del mensaje mientras se procesa y otra instancia lo recibe;
-- alguien reprocesa a mano la dead-letter queue.
+- the outbox relay publishes to Service Bus and dies before marking the row as sent: it republishes it;
+- the consumer processes and saves, but dies before `Complete`: Service Bus redelivers it;
+- the message lock expires while it is being processed and another instance receives it;
+- someone reprocesses the dead-letter queue by hand.
 
-Y los duplicados pueden llegar **a la vez** a dos instancias del mismo servicio.
+And duplicates can reach two instances of the same service **at the same time**.
 
-## Dos capas de defensa (las dos son necesarias)
+## Two layers of defense (both are necessary)
 
-| Capa | Dónde | Qué evita | Clave |
+| Layer | Where | What it prevents | Key |
 |---|---|---|---|
-| 1. Inbox | `MessageConsumer` (librería `FunEvents.Messaging`) | Reproceso del *mismo mensaje* | `MessageId` (PK de la tabla `Inbox`) |
-| 2. Clave de negocio | Cada handler | Reproceso del *mismo hecho* en mensajes distintos | Clave natural o estado, p. ej. `ReservationId` |
+| 1. Inbox | `MessageConsumer` (`FunEvents.Messaging` library) | Reprocessing the *same message* | `MessageId` (PK of the `Inbox` table) |
+| 2. Business key | Each handler | Reprocessing the *same fact* in different messages | Natural key or state, e.g. `ReservationId` |
 
-La capa 1 es genérica y la ejecuta el consumidor por todos los handlers. La capa 2 es responsabilidad
-de cada handler y está declarada en el contrato `IMessageHandler`.
+Layer 1 is generic and is run by the consumer for every handler. Layer 2 is the responsibility of each
+handler and is declared in the `IMessageHandler` contract.
 
-## Cómo funciona el consumidor
+## How the consumer works
 
-Para cada mensaje, **en una única transacción** (un solo `SaveChanges`):
+For each message, **in a single transaction** (one `SaveChanges`):
 
-1. ¿Está el `MessageId` en el Inbox? Sí → se completa sin ejecutar nada.
-2. Se ejecuta el handler (cambios de dominio + mensajes nuevos al outbox).
-3. Se inserta el `MessageId` en el Inbox.
-4. Solo tras guardar se hace `Complete` en Service Bus.
+1. Is the `MessageId` in the Inbox? Yes -> it is completed without running anything.
+2. The handler runs (domain changes + new messages to the outbox).
+3. The `MessageId` is inserted into the Inbox.
+4. Only after saving is `Complete` called in Service Bus.
 
-Si dos instancias procesan el mismo mensaje a la vez, la PK del Inbox hace fallar a una; esa lo detecta
-(el mensaje ya está en el Inbox) y lo completa como duplicado. Si dos instancias se pisan sobre la misma
-fila de negocio (`RowVersion`), se repite el handler con datos frescos hasta 5 veces.
+If two instances process the same message at the same time, the Inbox PK makes one of them fail; that one
+detects it (the message is already in the Inbox) and completes it as a duplicate. If two instances collide on the
+same business row (`RowVersion`), the handler is repeated with fresh data up to 5 times.
 
-Como cambios, respuesta (outbox) y marca (inbox) van juntos, no hay estado intermedio: o el mensaje
-quedó procesado del todo o no quedó procesado.
+Because changes, reply (outbox) and mark (inbox) go together, there is no intermediate state: either the message
+was fully processed or it was not processed at all.
 
-## Handlers actuales
+## Current handlers
 
-| Servicio | Mensaje | Clave de idempotencia |
+| Service | Message | Idempotency key |
 |---|---|---|
-| Inventory | `ReservationRequested` | `StockHold.ReservationId` (si existe, no se descuenta ni se responde otra vez) |
-| Reservations | `StockReserved` / `StockRejected` | Solo se transiciona desde `Pending` (un estado final no se vuelve a cambiar) |
+| Inventory | `ReservationRequested` | `StockHold.ReservationId` (if it exists, nothing is deducted and no reply is sent again) |
+| Reservations | `StockReserved` / `StockRejected` | Only transitions from `Pending` (a final state is never changed again) |
 
-Cada handler nuevo debe declarar aquí su clave.
+Every new handler must declare its key here.
 
-## Qué se ha comprobado
+## What has been verified
 
-- El mismo mensaje reenviado (mismo `MessageId`): procesado una vez (Inbox).
-- La misma reserva en dos mensajes con distinto `MessageId`: se descuenta una vez (`StockHold`).
-- Dos instancias de Inventory compitiendo con 380 mensajes: cada aforo se concede exactamente, sin pérdidas.
-- Pendiente (paso 8): tests automáticos de todo lo anterior.
+- The same message resent (same `MessageId`): processed once (Inbox).
+- The same reservation in two messages with different `MessageId`: deducted once (`StockHold`).
+- Two Inventory instances competing with 380 messages: each capacity is granted exactly, with no losses.
+- A late `StockRejected` over a confirmed reservation, a `StockReserved` over a rejected one, and a message for an
+  unknown reservation: no state change.
+- Pending (step 8): automated tests for all of the above.

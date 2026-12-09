@@ -14,7 +14,7 @@ public static class AvailabilityEndpoints
             var stock = await db.Stocks.AsNoTracking().SingleOrDefaultAsync(s => s.EventCode == normalized, ct);
 
             return stock is null
-                ? Results.Problem(title: "Evento no encontrado", detail: $"No hay inventario para '{code}'.", statusCode: StatusCodes.Status404NotFound)
+                ? Results.Problem(title: "Event not found", detail: $"There is no inventory for '{code}'.", statusCode: StatusCodes.Status404NotFound)
                 : Results.Ok(new AvailabilityResponse(stock.EventCode, stock.Available));
         });
     }

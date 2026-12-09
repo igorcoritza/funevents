@@ -21,7 +21,7 @@ public class Reservation
     public static Reservation Create(string eventCode, string buyerCode, int quantity)
     {
         if (quantity is < 1 or > MaxQuantity)
-            throw new DomainException($"La cantidad debe estar entre 1 y {MaxQuantity}.");
+            throw new DomainException($"The quantity must be between 1 and {MaxQuantity}.");
 
         return new Reservation
         {

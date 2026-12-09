@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,6 +20,7 @@ public static class OutboxExtensions
             Type = typeof(TMessage).Name,
             Payload = JsonSerializer.Serialize(message),
             CreatedAt = DateTime.UtcNow,
+            TraceParent = Activity.Current?.Id, // continues the same trace when the message is published and consumed
         });
     }
 }

@@ -16,8 +16,14 @@ if (options is null)
 
 using var http = new HttpClient { BaseAddress = new Uri(options.Api), Timeout = TimeSpan.FromSeconds(10) };
 
+// Start a W3C trace here: the id is the correlation id of the whole operation. Every service, the outbox, the queues
+// and the logs carry it, so searching it in the Aspire dashboard shows the request and all the asynchronous work.
+var traceId = System.Diagnostics.ActivityTraceId.CreateRandom();
+http.DefaultRequestHeaders.Add("traceparent", $"00-{traceId}-{System.Diagnostics.ActivitySpanId.CreateRandom()}-01");
+
 try
 {
+    Console.WriteLine($"Trace id (correlation id): {traceId}");
     Console.WriteLine($"Booking {options.Quantity} ticket(s) for event {options.Event} for {options.User}...");
 
     using var post = await http.PostAsJsonAsync(

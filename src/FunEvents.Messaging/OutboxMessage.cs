@@ -13,6 +13,8 @@ public class OutboxMessage
     public required string Type { get; set; }
     public required string Payload { get; set; }
     public DateTime CreatedAt { get; set; }
+    /// <summary>W3C trace context of whoever created the message, so the trace continues after publication.</summary>
+    public string? TraceParent { get; set; }
     public DateTime? ProcessedAt { get; set; }
     public int Attempts { get; set; }
     /// <summary>Temporary claim: while it is in the future, another relay instance does not touch this message.</summary>

@@ -49,6 +49,10 @@ The client posts the reservation, receives `202 Accepted` with status `Pending`,
 | `--qty` | Number of tickets, 1 to 10 |
 | `--api` | Gateway URL. Default: the `FUNEVENTS_API` environment variable, or `http://localhost:5080` |
 
+The client prints a **trace id** (the correlation id). Paste it in the dashboard's *Traces* or *Structured logs*
+page to see the HTTP request and all the asynchronous work (outbox, queues, consumers) of that booking as one
+trace. See [architecture.md](docs/architecture.md) (Observability).
+
 Exit codes: `0` confirmed, `1` rejected, `2` error (usage, network, server or timeout).
 
 Try the sold-out case: `TEATRO2026` only has 5 tickets, so the sixth ticket is rejected.

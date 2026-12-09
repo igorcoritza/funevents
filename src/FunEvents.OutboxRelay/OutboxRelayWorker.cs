@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using Azure.Messaging.ServiceBus;
 using FunEvents.Messaging;
 using Microsoft.EntityFrameworkCore;
@@ -69,13 +70,20 @@ public class OutboxRelayWorker(IServiceScopeFactory scopes, ServiceBusClient bus
             var m = batch[i];
             try
             {
+                // Span child of the request/message that created it; its id travels with the message.
+                using var activity = MessagingTelemetry.StartChild($"publish {m.Type}", ActivityKind.Producer, m.TraceParent);
+                activity?.SetTag("messaging.destination.name", m.Destination);
+
                 var sender = _senders.GetOrAdd(m.Destination, bus.CreateSender);
-                await sender.SendMessageAsync(new ServiceBusMessage(m.Payload)
+                var outgoing = new ServiceBusMessage(m.Payload)
                 {
                     MessageId = m.Id.ToString(),
                     Subject = m.Type,
                     ContentType = "application/json",
-                }, ct);
+                };
+                if ((activity?.Id ?? m.TraceParent) is { } traceParent)
+                    outgoing.ApplicationProperties[MessagingTelemetry.TraceParentProperty] = traceParent;
+                await sender.SendMessageAsync(outgoing, ct);
 
                 m.ProcessedAt = DateTime.UtcNow;
                 m.LockedUntil = null;

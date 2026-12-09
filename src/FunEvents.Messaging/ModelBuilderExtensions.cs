@@ -13,6 +13,7 @@ public static class ModelBuilderExtensions
             e.HasKey(x => x.Id);
             e.Property(x => x.Destination).HasMaxLength(200);
             e.Property(x => x.Type).HasMaxLength(200);
+            e.Property(x => x.TraceParent).HasMaxLength(100);
             e.Property(x => x.RowVersion).IsRowVersion();
             e.HasIndex(x => new { x.ProcessedAt, x.CreatedAt });
         });

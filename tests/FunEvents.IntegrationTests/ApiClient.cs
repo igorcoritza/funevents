@@ -7,9 +7,14 @@ namespace FunEvents.IntegrationTests;
 /// <summary>Talks to the system the way any client does: only through the gateway.</summary>
 public sealed class ApiClient(HttpClient http)
 {
-    public async Task<(HttpResponseMessage Response, ReservationResponse? Body)> ReserveAsync(string eventCode, string userCode, int quantity)
+    public async Task<(HttpResponseMessage Response, ReservationResponse? Body)> ReserveAsync(string eventCode, string userCode, int quantity, string? traceParent = null)
     {
-        var response = await http.PostAsJsonAsync($"/v1/events/{eventCode}/reservations", new CreateReservationRequest(userCode, quantity));
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/v1/events/{eventCode}/reservations")
+        {
+            Content = JsonContent.Create(new CreateReservationRequest(userCode, quantity)),
+        };
+        if (traceParent is not null) request.Headers.Add("traceparent", traceParent);
+        var response = await http.SendAsync(request);
         var body = response.StatusCode == HttpStatusCode.Accepted ? await response.Content.ReadFromJsonAsync<ReservationResponse>() : null;
         return (response, body);
     }

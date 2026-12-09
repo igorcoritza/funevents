@@ -210,6 +210,23 @@ The consumer (a `ServiceBusProcessor` inside each service API) records every pro
 table, **in the same transaction** as the handler's changes. That turns the broker's at-least-once delivery into
 effectively-once processing. Details, and why the inbox alone is not enough, are in [idempotency.md](idempotency.md).
 
+### Observability: one trace id end to end
+
+The **trace id is the correlation id**. It is a W3C `traceparent`, so no custom header or library is needed:
+
+1. A client may start a trace (the console client does, and prints the id); otherwise the first service creates it.
+   The gateway and `HttpClient` propagate it automatically.
+2. When a use case adds a message to the outbox, the current `traceparent` is stored **in the outbox row**
+   (`OutboxMessage.TraceParent`), in the same transaction as the business change.
+3. The relay publishes the message in a `publish <Type>` span (a child of the stored context) and sends the
+   `traceparent` as a Service Bus application property.
+4. The consumer resumes it in a `process <Type>` span. Any message created while handling it (`StockReserved`)
+   stores that context, so the chain continues for as many hops as needed.
+
+Result: one trace in the Aspire dashboard with the HTTP request, both queues and both services. Logs carry the same
+trace id (OpenTelemetry adds it), so filtering logs by it shows everything that happened for one booking.
+The code is in `FunEvents.Messaging/MessagingTelemetry.cs`; the sources are registered in `ServiceDefaults`.
+
 ## 8. Concurrency
 
 Selling the last tickets is the classic race. Inventory protects `EventStock` with an optimistic concurrency token

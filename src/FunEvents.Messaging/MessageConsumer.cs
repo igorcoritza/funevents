@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Azure.Messaging.ServiceBus;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,6 +52,10 @@ public class MessageConsumer<TDbContext>(
     {
         var message = args.Message;
 
+        // Resume the trace of the message that produced this one (HTTP request -> ... -> this message).
+        message.ApplicationProperties.TryGetValue(MessagingTelemetry.TraceParentProperty, out var traceParent);
+        using var activity = MessagingTelemetry.StartChild($"process {message.Subject}", ActivityKind.Consumer, traceParent as string);
+
         if (!Guid.TryParse(message.MessageId, out var messageId) || !registry.TryGet(message.Subject ?? "", out var handle))
         {
             log.LogWarning("Message {Id} discarded: unknown MessageId or type '{Type}'", message.MessageId, message.Subject);
@@ -103,6 +108,7 @@ public class MessageConsumer<TDbContext>(
                 return;
             }
 
+            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
             log.LogError(ex, "Error processing {Id} ({Type}); abandoning for retry", messageId, message.Subject);
             await args.AbandonMessageAsync(message, cancellationToken: ct);
         }

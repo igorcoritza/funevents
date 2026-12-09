@@ -11,6 +11,7 @@ namespace FunEvents.Messaging;
 ///   1. Si su MessageId ya está en el Inbox, se completa sin ejecutar nada (era un duplicado).
 ///   2. Si no, se ejecuta el handler, se añade el Inbox y se hace UN SaveChanges: cambios del
 ///      handler + mensajes del outbox + marca del inbox en una única transacción.
+///      Si hay un conflicto de concurrencia (DbUpdateConcurrencyException) se repite con datos frescos (máx. 5).
 ///   3. Solo entonces se completa el mensaje en Service Bus. Si algo falla, se abandona y
 ///      Service Bus lo reentrega (y, tras varios intentos, lo manda a la dead-letter queue).
 /// </summary>
@@ -41,6 +42,8 @@ public class MessageConsumer<TDbContext>(
         await processor.StopProcessingAsync(CancellationToken.None);
     }
 
+    private const int MaxConcurrencyAttempts = 5;
+
     private async Task ProcessAsync(ProcessMessageEventArgs args, CancellationToken ct)
     {
         var message = args.Message;
@@ -54,23 +57,38 @@ public class MessageConsumer<TDbContext>(
 
         try
         {
-            using var scope = scopes.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<TDbContext>();
-
-            if (await db.Set<InboxMessage>().AnyAsync(m => m.MessageId == messageId, ct))
+            // Conflicto de concurrencia (otro consumidor modificó la misma fila): se repite el
+            // handler con datos frescos, un número acotado de veces, antes de abandonar el mensaje.
+            for (var attempt = 1; ; attempt++)
             {
-                log.LogInformation("Mensaje {Id} ({Type}) duplicado: ya procesado", messageId, message.Subject);
+                using var scope = scopes.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<TDbContext>();
+
+                if (await db.Set<InboxMessage>().AnyAsync(m => m.MessageId == messageId, ct))
+                {
+                    log.LogInformation("Mensaje {Id} ({Type}) duplicado: ya procesado", messageId, message.Subject);
+                    await args.CompleteMessageAsync(message, ct);
+                    return;
+                }
+
+                try
+                {
+                    await handle(scope.ServiceProvider, message.Body.ToString(), ct);
+
+                    db.Set<InboxMessage>().Add(new InboxMessage { MessageId = messageId, Type = message.Subject!, ProcessedAt = DateTime.UtcNow });
+                    await db.SaveChangesAsync(ct);
+                }
+                catch (DbUpdateConcurrencyException) when (attempt < MaxConcurrencyAttempts)
+                {
+                    log.LogInformation("Conflicto de concurrencia en {Id} ({Type}); reintento {Attempt}", messageId, message.Subject, attempt);
+                    await Task.Delay(Random.Shared.Next(10, 50 * attempt), ct);
+                    continue;
+                }
+
+                log.LogInformation("Mensaje {Id} ({Type}) procesado", messageId, message.Subject);
                 await args.CompleteMessageAsync(message, ct);
                 return;
             }
-
-            await handle(scope.ServiceProvider, message.Body.ToString(), ct);
-
-            db.Set<InboxMessage>().Add(new InboxMessage { MessageId = messageId, Type = message.Subject!, ProcessedAt = DateTime.UtcNow });
-            await db.SaveChangesAsync(ct);
-
-            log.LogInformation("Mensaje {Id} ({Type}) procesado", messageId, message.Subject);
-            await args.CompleteMessageAsync(message, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

@@ -1,3 +1,6 @@
+using FunEvents.Contracts;
+using FunEvents.Inventory.Api.Endpoints;
+using FunEvents.Inventory.Api.Handlers;
 using FunEvents.Inventory.Api.Infrastructure;
 using FunEvents.Messaging;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +19,7 @@ builder.AddSqlServerDbContext<InventoryDbContext>("inventorydb");
 // Service Bus: el servicio solo escribe en su outbox (lo publica FunEvents.OutboxRelay)
 // y consume los mensajes de su cola.
 builder.AddAzureServiceBusClient("messaging");
+builder.Services.AddMessageHandler<ReservationRequested, ReservationRequestedHandler>();
 builder.Services.AddMessageConsumer<InventoryDbContext>("inventory");
 
 builder.Services.AddProblemDetails();
@@ -24,8 +28,8 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.MapDefaultEndpoints(); // /health y /alive
+app.MapAvailabilityEndpoints();
 
-using (var scope = app.Services.CreateScope())
-    await scope.ServiceProvider.GetRequiredService<InventoryDbContext>().Database.MigrateAsync();
+await app.MigrateAndSeedAsync();
 
 app.Run();

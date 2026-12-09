@@ -37,6 +37,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FunEvents.OutboxRelay", "sr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FunEvents.Gateway", "src\FunEvents.Gateway\FunEvents.Gateway.csproj", "{5A435CB8-B13D-4D20-8BA1-83715B23EC70}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{0AB3BF05-4346-4AA6-1389-037BE0695223}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FunEvents.IntegrationTests", "tests\FunEvents.IntegrationTests\FunEvents.IntegrationTests.csproj", "{014355AC-9F67-436D-B277-1B801AE650B7}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -203,6 +207,18 @@ Global
 		{5A435CB8-B13D-4D20-8BA1-83715B23EC70}.Release|x64.Build.0 = Release|Any CPU
 		{5A435CB8-B13D-4D20-8BA1-83715B23EC70}.Release|x86.ActiveCfg = Release|Any CPU
 		{5A435CB8-B13D-4D20-8BA1-83715B23EC70}.Release|x86.Build.0 = Release|Any CPU
+		{014355AC-9F67-436D-B277-1B801AE650B7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{014355AC-9F67-436D-B277-1B801AE650B7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{014355AC-9F67-436D-B277-1B801AE650B7}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{014355AC-9F67-436D-B277-1B801AE650B7}.Debug|x64.Build.0 = Debug|Any CPU
+		{014355AC-9F67-436D-B277-1B801AE650B7}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{014355AC-9F67-436D-B277-1B801AE650B7}.Debug|x86.Build.0 = Debug|Any CPU
+		{014355AC-9F67-436D-B277-1B801AE650B7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{014355AC-9F67-436D-B277-1B801AE650B7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{014355AC-9F67-436D-B277-1B801AE650B7}.Release|x64.ActiveCfg = Release|Any CPU
+		{014355AC-9F67-436D-B277-1B801AE650B7}.Release|x64.Build.0 = Release|Any CPU
+		{014355AC-9F67-436D-B277-1B801AE650B7}.Release|x86.ActiveCfg = Release|Any CPU
+		{014355AC-9F67-436D-B277-1B801AE650B7}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -224,5 +240,6 @@ Global
 		{5EAE4472-7FCE-4B28-BEF2-AFBA117960B5} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{B3769DC7-97EE-4E81-96B0-1D8717F2F8BD} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{5A435CB8-B13D-4D20-8BA1-83715B23EC70} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{014355AC-9F67-436D-B277-1B801AE650B7} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

@@ -1,9 +1,9 @@
 namespace FunEvents.Inventory.Domain;
 
 /// <summary>
-/// Entradas disponibles de un evento. Es el único sitio donde se descuenta aforo.
-/// RowVersion (token de concurrencia) lo configura la infraestructura: si dos procesos intentan
-/// descontar a la vez sobre el mismo valor, uno falla al guardar y reintenta con el dato fresco.
+/// Available tickets of an event. It is the only place where capacity is deducted.
+/// RowVersion (concurrency token) is configured by the infrastructure: if two processes try to
+/// deduct at the same time from the same value, one fails on save and retries with fresh data.
 /// </summary>
 public class EventStock
 {
@@ -20,7 +20,7 @@ public class EventStock
         return new EventStock { EventCode = eventCode.Trim().ToUpperInvariant(), Available = capacity };
     }
 
-    /// <summary>Descuenta entradas si hay suficientes. Invariante: Available nunca es negativo.</summary>
+    /// <summary>Deducts tickets if there are enough. Invariant: Available is never negative.</summary>
     public bool TryReserve(int quantity)
     {
         if (quantity <= 0 || quantity > Available) return false;

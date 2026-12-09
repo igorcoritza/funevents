@@ -3,18 +3,18 @@ using FunEvents.OutboxRelay;
 
 var builder = Host.CreateApplicationBuilder(args);
 
-builder.AddServiceDefaults(); // OpenTelemetry, resiliencia, service discovery
+builder.AddServiceDefaults(); // OpenTelemetry, resilience, service discovery
 
-// ÚNICO punto del relay que conoce el tipo de base de datos (igual que en los servicios).
-// El resto del código solo usa abstracciones de Entity Framework Core.
-// Cambiar de base de datos = cambiar el paquete NuGet del proveedor y esta línea.
-// "outboxdb" apunta a la base de datos del servicio al que sirve esta instancia del relay;
-// el AppHost la asigna. El mismo código se despliega una vez por servicio.
+// ONLY place in the relay that knows the database type (same as in the services).
+// The rest of the code only uses Entity Framework Core abstractions.
+// Switching databases = changing the provider NuGet package and this line.
+// "outboxdb" points to the database of the service this relay instance serves;
+// the AppHost assigns it. The same code is deployed once per service.
 builder.AddSqlServerDbContext<RelayDbContext>("outboxdb");
 
-// Cola de Service Bus (en local, el emulador que levanta Aspire).
-// El cliente corta cada envío a los 10 s y NO reintenta por su cuenta (por defecto son ~65 s):
-// el relay ya reintenta con espera creciente, y un envío bloqueado no debe superar el reclamo (30 s).
+// Service Bus queue (locally, the emulator that Aspire starts).
+// The client times out each send after 10 s and does NOT retry on its own (the default is ~65 s):
+// the relay already retries with increasing backoff, and a blocked send must not outlast the claim (30 s).
 builder.AddAzureServiceBusClient("messaging", configureClientBuilder: client => client.ConfigureOptions(o =>
 {
     o.RetryOptions.TryTimeout = TimeSpan.FromSeconds(10);

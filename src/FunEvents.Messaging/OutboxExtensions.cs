@@ -6,8 +6,8 @@ namespace FunEvents.Messaging;
 public static class OutboxExtensions
 {
     /// <summary>
-    /// Añade un mensaje al outbox. NO guarda: se persiste con el SaveChanges del caso de uso,
-    /// en la misma transacción que el resto de cambios. Eso es lo que da la atomicidad.
+    /// Adds a message to the outbox. It does NOT save: it is persisted by the use case's SaveChanges,
+    /// in the same transaction as the rest of the changes. That is what gives atomicity.
     /// </summary>
     public static void AddToOutbox<TMessage>(this DbContext db, string destination, TMessage message, Guid? id = null)
         where TMessage : notnull

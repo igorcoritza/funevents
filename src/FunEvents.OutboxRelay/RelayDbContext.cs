@@ -4,8 +4,8 @@ using Microsoft.EntityFrameworkCore;
 namespace FunEvents.OutboxRelay;
 
 /// <summary>
-/// El relay solo conoce la tabla Outbox de la base de datos del servicio al que sirve.
-/// No tiene migraciones: la tabla la crea y la migra el propio servicio.
+/// The relay only knows the Outbox table of the database of the service it serves.
+/// It has no migrations: the table is created and migrated by the service itself.
 /// </summary>
 public class RelayDbContext(DbContextOptions<RelayDbContext> options) : DbContext(options)
 {

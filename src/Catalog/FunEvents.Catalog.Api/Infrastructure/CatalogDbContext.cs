@@ -8,7 +8,7 @@ public class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbCo
 {
     public DbSet<Event> Events => Set<Event>();
 
-    // Las fechas se guardan y se devuelven siempre en UTC (SQL Server no guarda la zona horaria).
+    // Dates are always stored and returned as UTC (SQL Server does not store the time zone).
     protected override void ConfigureConventions(ModelConfigurationBuilder b) =>
         b.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
 

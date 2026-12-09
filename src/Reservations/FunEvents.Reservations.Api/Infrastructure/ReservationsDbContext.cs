@@ -11,7 +11,7 @@ public class ReservationsDbContext(DbContextOptions<ReservationsDbContext> optio
 
     protected override void OnModelCreating(ModelBuilder b)
     {
-        b.AddMessaging(); // tablas Outbox e Inbox (el relay lee el Outbox; el consumidor usa el Inbox)
+        b.AddMessaging(); // Outbox and Inbox tables (the relay reads the Outbox; the consumer uses the Inbox)
 
         b.Entity<Buyer>(e =>
         {
@@ -37,6 +37,6 @@ public class ReservationsDbContext(DbContextOptions<ReservationsDbContext> optio
         c.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
 }
 
-/// <summary>Las fechas se guardan y se leen siempre como UTC.</summary>
+/// <summary>Dates are always stored and read as UTC.</summary>
 public class UtcDateTimeConverter() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(
     v => v.ToUniversalTime(), v => DateTime.SpecifyKind(v, DateTimeKind.Utc));

@@ -7,23 +7,23 @@ using Microsoft.EntityFrameworkCore;
 namespace FunEvents.Inventory.Api.Handlers;
 
 /// <summary>
-/// Bloquea entradas para una reserva y responde con StockReserved o StockRejected (vía outbox).
+/// Holds tickets for a reservation and replies with StockReserved or StockRejected (via the outbox).
 ///
-/// IDEMPOTENTE por clave de negocio: el StockHold se identifica por ReservationId. Si ya existe, esta
-/// reserva ya se procesó (descuento + respuesta se guardaron en la misma transacción), así que no se
-/// descuenta ni se responde otra vez. Esto cubre incluso mensajes con distinto MessageId para la misma
-/// reserva; el Inbox del consumidor cubre el reenvío del mismo MessageId.
+/// IDEMPOTENT by business key: the StockHold is identified by ReservationId. If it already exists, this
+/// reservation was already processed (the deduction and the reply were saved in the same transaction), so
+/// nothing is deducted and no reply is sent again. This even covers messages with a different MessageId for the
+/// same reservation; the consumer's Inbox covers the resend of the same MessageId.
 ///
-/// No llama a SaveChanges: lo hace el consumidor, así descuento + hold + respuesta + inbox van en una transacción.
-/// Si otra instancia modificó el mismo EventStock a la vez, SaveChanges lanza DbUpdateConcurrencyException
-/// y el consumidor reintenta el handler con datos frescos.
+/// It does not call SaveChanges: the consumer does, so deduction + hold + reply + inbox go in one transaction.
+/// If another instance modified the same EventStock at the same time, SaveChanges throws DbUpdateConcurrencyException
+/// and the consumer retries the handler with fresh data.
 /// </summary>
 public class ReservationRequestedHandler(InventoryDbContext db) : IMessageHandler<ReservationRequested>
 {
     public async Task HandleAsync(ReservationRequested msg, CancellationToken ct)
     {
         if (await db.Holds.AnyAsync(h => h.ReservationId == msg.ReservationId, ct))
-            return; // ya procesada: la respuesta salió en la transacción original
+            return; // already processed: the reply went out in the original transaction
 
         var code = msg.EventCode.Trim().ToUpperInvariant();
         var stock = await db.Stocks.SingleOrDefaultAsync(s => s.EventCode == code, ct);

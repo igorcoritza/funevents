@@ -4,10 +4,10 @@ using Microsoft.EntityFrameworkCore.Design;
 namespace FunEvents.Catalog.Api.Infrastructure;
 
 /// <summary>
-/// Solo para `dotnet ef migrations`: no se conecta a ninguna base de datos real.
-/// Junto con Program.cs, es el único sitio que nombra el proveedor (UseSqlServer);
-/// la aplicación en sí es agnóstica de la base de datos. Si se cambia de proveedor,
-/// hay que actualizarlo aquí y regenerar las migraciones, que son específicas del proveedor.
+/// Only for `dotnet ef migrations`: it never connects to a real database.
+/// Together with Program.cs, it is the only place that names the provider (UseSqlServer);
+/// the application itself is database-agnostic. If the provider changes,
+/// update it here and regenerate the migrations, which are provider-specific.
 /// </summary>
 public class DesignTimeFactory : IDesignTimeDbContextFactory<CatalogDbContext>
 {

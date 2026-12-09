@@ -1,6 +1,6 @@
 namespace FunEvents.Messaging;
 
-/// <summary>Mensajes ya procesados. Evita ejecutar dos veces un mensaje entregado más de una vez.</summary>
+/// <summary>Messages already processed. Prevents running a message twice when it is delivered more than once.</summary>
 public class InboxMessage
 {
     public Guid MessageId { get; set; }

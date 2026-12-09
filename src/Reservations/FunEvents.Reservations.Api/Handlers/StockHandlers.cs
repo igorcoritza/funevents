@@ -6,9 +6,9 @@ using Microsoft.EntityFrameworkCore;
 namespace FunEvents.Reservations.Api.Handlers;
 
 /// <summary>
-/// Resultado de Inventory. IDEMPOTENTE por estado: Reservation.Confirm() solo actúa desde Pending, así que
-/// un StockReserved repetido (mismo o distinto MessageId) no cambia nada. El Inbox del consumidor cubre el
-/// reenvío del mismo MessageId. No llama a SaveChanges: lo hace el consumidor.
+/// Result from Inventory. IDEMPOTENT by state: Reservation.Confirm() only acts from Pending, so
+/// a repeated StockReserved (same or different MessageId) changes nothing. The consumer's Inbox covers the
+/// resend of the same MessageId. It does not call SaveChanges: the consumer does.
 /// </summary>
 public class StockReservedHandler(ReservationsDbContext db) : IMessageHandler<StockReserved>
 {
@@ -19,7 +19,7 @@ public class StockReservedHandler(ReservationsDbContext db) : IMessageHandler<St
     }
 }
 
-/// <summary>Igual que StockReservedHandler: solo transiciona desde Pending.</summary>
+/// <summary>Same as StockReservedHandler: only transitions from Pending.</summary>
 public class StockRejectedHandler(ReservationsDbContext db) : IMessageHandler<StockRejected>
 {
     public async Task HandleAsync(StockRejected msg, CancellationToken ct)

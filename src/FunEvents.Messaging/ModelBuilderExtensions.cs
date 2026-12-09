@@ -4,7 +4,7 @@ namespace FunEvents.Messaging;
 
 public static class ModelBuilderExtensions
 {
-    /// <summary>Tabla Outbox. La usan el servicio (escribe) y el relay (lee y marca).</summary>
+    /// <summary>Outbox table. Used by the service (writes) and by the relay (reads and marks).</summary>
     public static ModelBuilder AddOutbox(this ModelBuilder b)
     {
         b.Entity<OutboxMessage>(e =>
@@ -19,7 +19,7 @@ public static class ModelBuilderExtensions
         return b;
     }
 
-    /// <summary>Tabla Inbox. Solo la usa el servicio que consume mensajes.</summary>
+    /// <summary>Inbox table. Only used by the service that consumes messages.</summary>
     public static ModelBuilder AddInbox(this ModelBuilder b)
     {
         b.Entity<InboxMessage>(e =>

@@ -3,9 +3,9 @@ using System.Net;
 namespace FunEvents.Reservations.Api.Clients;
 
 /// <summary>
-/// Única llamada síncrona entre servicios: comprobar que el evento existe en Catalog.
-/// La dirección "https+http://catalog" la resuelve Aspire (service discovery); el cliente ya lleva
-/// reintentos y circuit breaker de ServiceDefaults.
+/// The only synchronous call between services: check that the event exists in Catalog.
+/// The address "https+http://catalog" is resolved by Aspire (service discovery); the client already carries
+/// the retries and circuit breaker from ServiceDefaults.
 /// </summary>
 public class CatalogClient(HttpClient http)
 {

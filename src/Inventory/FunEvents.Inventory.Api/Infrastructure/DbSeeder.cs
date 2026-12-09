@@ -5,7 +5,7 @@ namespace FunEvents.Inventory.Api.Infrastructure;
 
 public static class DbSeeder
 {
-    /// <summary>Aplica migraciones y carga el aforo inicial (idempotente). Mismos eventos que el seed de Catalog.</summary>
+    /// <summary>Applies migrations and loads the initial capacity (idempotent). Same events as the Catalog seed.</summary>
     public static async Task MigrateAndSeedAsync(this WebApplication app)
     {
         using var scope = app.Services.CreateScope();

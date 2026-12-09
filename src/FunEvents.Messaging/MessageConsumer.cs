@@ -7,16 +7,16 @@ using Microsoft.Extensions.Logging;
 namespace FunEvents.Messaging;
 
 /// <summary>
-/// Consume una cola de Service Bus de forma IDEMPOTENTE: procesar dos veces el mismo mensaje
-/// tiene el mismo efecto que procesarlo una vez (Service Bus entrega "al menos una vez").
-/// Defensa 1 (aquí, transporte): el Inbox. Defensa 2 (en cada handler, negocio): clave natural.
-/// Para cada mensaje:
-///   1. Si su MessageId ya está en el Inbox, se completa sin ejecutar nada (era un duplicado).
-///   2. Si no, se ejecuta el handler, se añade el Inbox y se hace UN SaveChanges: cambios del
-///      handler + mensajes del outbox + marca del inbox en una única transacción.
-///      Si hay un conflicto de concurrencia (DbUpdateConcurrencyException) se repite con datos frescos (máx. 5).
-///   3. Solo entonces se completa el mensaje en Service Bus. Si algo falla, se abandona y
-///      Service Bus lo reentrega (y, tras varios intentos, lo manda a la dead-letter queue).
+/// Consumes a Service Bus queue in an IDEMPOTENT way: processing the same message twice
+/// has the same effect as processing it once (Service Bus delivers "at least once").
+/// Defense 1 (here, transport): the Inbox. Defense 2 (in each handler, business): a natural key.
+/// For each message:
+///   1. If its MessageId is already in the Inbox, it is completed without running anything (it was a duplicate).
+///   2. Otherwise the handler runs, the Inbox entry is added and ONE SaveChanges is made: handler
+///      changes + outbox messages + inbox mark in a single transaction.
+///      On a concurrency conflict (DbUpdateConcurrencyException) it is repeated with fresh data (max. 5).
+///   3. Only then is the message completed in Service Bus. If anything fails it is abandoned and
+///      Service Bus redelivers it (and, after several attempts, moves it to the dead-letter queue).
 /// </summary>
 public class MessageConsumer<TDbContext>(
     ServiceBusClient client,
@@ -35,7 +35,7 @@ public class MessageConsumer<TDbContext>(
         processor.ProcessMessageAsync += args => ProcessAsync(args, stoppingToken);
         processor.ProcessErrorAsync += args =>
         {
-            log.LogError(args.Exception, "Error en el consumidor de la cola {Queue}", queue);
+            log.LogError(args.Exception, "Error in the consumer of queue {Queue}", queue);
             return Task.CompletedTask;
         };
 
@@ -53,15 +53,15 @@ public class MessageConsumer<TDbContext>(
 
         if (!Guid.TryParse(message.MessageId, out var messageId) || !registry.TryGet(message.Subject ?? "", out var handle))
         {
-            log.LogWarning("Mensaje {Id} descartado: MessageId o tipo '{Type}' desconocido", message.MessageId, message.Subject);
+            log.LogWarning("Message {Id} discarded: unknown MessageId or type '{Type}'", message.MessageId, message.Subject);
             await args.DeadLetterMessageAsync(message, "Unroutable", cancellationToken: ct);
             return;
         }
 
         try
         {
-            // Conflicto de concurrencia (otro consumidor modificó la misma fila): se repite el
-            // handler con datos frescos, un número acotado de veces, antes de abandonar el mensaje.
+            // Concurrency conflict (another consumer modified the same row): the handler is repeated
+            // with fresh data, a bounded number of times, before abandoning the message.
             for (var attempt = 1; ; attempt++)
             {
                 using var scope = scopes.CreateScope();
@@ -69,7 +69,7 @@ public class MessageConsumer<TDbContext>(
 
                 if (await db.Set<InboxMessage>().AnyAsync(m => m.MessageId == messageId, ct))
                 {
-                    log.LogInformation("Mensaje {Id} ({Type}) duplicado: ya procesado", messageId, message.Subject);
+                    log.LogInformation("Message {Id} ({Type}) is a duplicate: already processed", messageId, message.Subject);
                     await args.CompleteMessageAsync(message, ct);
                     return;
                 }
@@ -83,27 +83,27 @@ public class MessageConsumer<TDbContext>(
                 }
                 catch (DbUpdateConcurrencyException) when (attempt < MaxConcurrencyAttempts)
                 {
-                    log.LogInformation("Conflicto de concurrencia en {Id} ({Type}); reintento {Attempt}", messageId, message.Subject, attempt);
+                    log.LogInformation("Concurrency conflict on {Id} ({Type}); retry {Attempt}", messageId, message.Subject, attempt);
                     await Task.Delay(Random.Shared.Next(10, 50 * attempt), ct);
                     continue;
                 }
 
-                log.LogInformation("Mensaje {Id} ({Type}) procesado", messageId, message.Subject);
+                log.LogInformation("Message {Id} ({Type}) processed", messageId, message.Subject);
                 await args.CompleteMessageAsync(message, ct);
                 return;
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Dos entregas simultáneas del mismo mensaje: la otra ganó la carrera por la clave del Inbox.
+            // Two simultaneous deliveries of the same message: the other one won the race on the Inbox key.
             if (ex is DbUpdateException && await AlreadyProcessedAsync(messageId, ct))
             {
-                log.LogInformation("Mensaje {Id} ({Type}) procesado por otra entrega concurrente", messageId, message.Subject);
+                log.LogInformation("Message {Id} ({Type}) processed by another concurrent delivery", messageId, message.Subject);
                 await args.CompleteMessageAsync(message, ct);
                 return;
             }
 
-            log.LogError(ex, "Error procesando {Id} ({Type}); se abandona para reintento", messageId, message.Subject);
+            log.LogError(ex, "Error processing {Id} ({Type}); abandoning for retry", messageId, message.Subject);
             await args.AbandonMessageAsync(message, cancellationToken: ct);
         }
     }

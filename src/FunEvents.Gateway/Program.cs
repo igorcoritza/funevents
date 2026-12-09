@@ -2,17 +2,17 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults(); // OpenTelemetry, health checks, service discovery
 
-// Gateway = infraestructura, NO una capa de aplicación: no tiene lógica de negocio ni agrega respuestas
-// (no es un BFF). Solo enruta cada /v1/... al servicio que es dueño de ese recurso.
-// Las rutas están en appsettings.json (sección ReverseProxy). Los destinos tipo "http://catalog" los
-// resuelve Aspire (service discovery), así que el gateway no conoce puertos ni direcciones.
+// Gateway = infrastructure, NOT an application layer: it has no business logic and does not aggregate responses
+// (it is not a BFF). It only routes each /v1/... to the service that owns that resource.
+// The routes live in appsettings.json (ReverseProxy section). Destinations like "http://catalog" are
+// resolved by Aspire (service discovery), so the gateway knows no ports or addresses.
 builder.Services.AddReverseProxy()
     .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"))
     .AddServiceDiscoveryDestinationResolver();
 
 var app = builder.Build();
 
-app.MapDefaultEndpoints(); // /health y /alive
+app.MapDefaultEndpoints(); // /health and /alive
 app.MapReverseProxy();
 
 app.Run();

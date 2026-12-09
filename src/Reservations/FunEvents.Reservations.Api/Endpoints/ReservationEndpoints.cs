@@ -11,7 +11,7 @@ public static class ReservationEndpoints
 {
     public static void MapReservationEndpoints(this IEndpointRouteBuilder app)
     {
-        // Crea la reserva en estado Pending y responde 202: la confirmación es asíncrona (Inventory).
+        // Creates the reservation as Pending and replies 202: confirmation is asynchronous (Inventory).
         app.MapPost("/v1/events/{code}/reservations", async (
             string code, CreateReservationRequest request, ReservationsDbContext db, CatalogClient catalog, ILogger<Program> log, CancellationToken ct) =>
         {
@@ -26,8 +26,8 @@ public static class ReservationEndpoints
             try { eventExists = await catalog.EventExistsAsync(code, ct); }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                // Catalog caído, timeout o circuit breaker abierto (Polly): es un fallo de una dependencia, no un 500.
-                log.LogWarning(ex, "No se pudo consultar Catalog para el evento {Code}", code);
+                // Catalog down, timeout or open circuit breaker (Polly): a dependency failure, not a 500.
+                log.LogWarning(ex, "Could not query Catalog for event {Code}", code);
                 return Problem(503, "Catálogo no disponible", "No se pudo comprobar el evento. Inténtalo de nuevo más tarde.");
             }
             if (!eventExists)
@@ -35,7 +35,7 @@ public static class ReservationEndpoints
 
             var reservation = Reservation.Create(code, buyerCode, request.Quantity);
             db.Reservations.Add(reservation);
-            // Misma transacción: la reserva y el mensaje para Inventory se guardan juntos (outbox).
+            // Same transaction: the reservation and the message for Inventory are saved together (outbox).
             db.AddToOutbox("inventory", new ReservationRequested(reservation.Id, reservation.EventCode, reservation.Quantity));
             await db.SaveChangesAsync(ct);
 

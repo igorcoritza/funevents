@@ -2,9 +2,9 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FunEvents.Contracts;
 
-// Cliente de consola de FunEvents: reserva entradas de un evento a través del gateway.
+// FunEvents console client: books tickets for an event through the gateway.
 //   dotnet run --project src/FunEvents.Console -- --event ROCK2026 --user U001 --qty 2 [--api http://localhost:5080]
-// Códigos de salida: 0 = confirmada, 1 = rechazada, 2 = error (uso, red, servidor o tiempo agotado).
+// Exit codes: 0 = confirmed, 1 = rejected, 2 = error (usage, network, server or timeout).
 
 var options = Options.Parse(args);
 if (options is null)
@@ -30,7 +30,7 @@ try
     var reservation = (await post.Content.ReadFromJsonAsync<ReservationResponse>())!;
     Console.WriteLine($"Reserva {reservation.Id} recibida (estado: {reservation.Status}). Esperando confirmación...");
 
-    // La confirmación es asíncrona (Inventory): se consulta hasta que deje de estar Pending.
+    // Confirmation is asynchronous (Inventory): poll until the reservation is no longer Pending.
     var deadline = DateTime.UtcNow.AddSeconds(options.TimeoutSeconds);
     while (reservation.Status == "Pending")
     {
@@ -66,7 +66,7 @@ catch (TaskCanceledException)
     return 2;
 }
 
-// Convierte una respuesta de error (ProblemDetails) en un mensaje legible.
+// Turns an error response (ProblemDetails) into a readable message.
 static async Task<int> FailAsync(HttpResponseMessage response)
 {
     string? title = null, detail = null;
@@ -76,7 +76,7 @@ static async Task<int> FailAsync(HttpResponseMessage response)
         title = problem.TryGetProperty("title", out var t) ? t.GetString() : null;
         detail = problem.TryGetProperty("detail", out var d) ? d.GetString() : null;
     }
-    catch (Exception) { /* el cuerpo no era ProblemDetails */ }
+    catch (Exception) { /* the body was not ProblemDetails */ }
 
     Console.Error.WriteLine($"Error {(int)response.StatusCode}: {title ?? response.ReasonPhrase}{(detail is null ? "" : $" - {detail}")}");
     return 2;

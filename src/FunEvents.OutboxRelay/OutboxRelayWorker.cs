@@ -6,11 +6,11 @@ using Microsoft.EntityFrameworkCore;
 namespace FunEvents.OutboxRelay;
 
 /// <summary>
-/// Lee los mensajes pendientes del outbox y los publica en Service Bus.
-/// Se puede ejecutar en varias instancias a la vez: cada una RECLAMA un lote poniendo
-/// LockedUntil; la columna RowVersion hace que, si dos instancias reclaman la misma fila,
-/// solo una consiga guardar. Entrega "al menos una vez": un mensaje puede publicarse dos
-/// veces (p. ej. si el proceso cae justo tras enviarlo), y el Inbox del consumidor lo absorbe.
+/// Reads the pending outbox messages and publishes them to Service Bus.
+/// It can run in several instances at once: each one CLAIMS a batch by setting
+/// LockedUntil; the RowVersion column makes sure that, if two instances claim the same row,
+/// only one manages to save. Delivery is "at least once": a message may be published
+/// twice (e.g. if the process dies right after sending it), and the consumer's Inbox absorbs it.
 /// </summary>
 public class OutboxRelayWorker(IServiceScopeFactory scopes, ServiceBusClient bus, ILogger<OutboxRelayWorker> log)
     : BackgroundService
@@ -23,7 +23,7 @@ public class OutboxRelayWorker(IServiceScopeFactory scopes, ServiceBusClient bus
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        log.LogInformation("Relay del outbox iniciado");
+        log.LogInformation("Outbox relay started");
         while (!ct.IsCancellationRequested)
         {
             try
@@ -34,8 +34,8 @@ public class OutboxRelayWorker(IServiceScopeFactory scopes, ServiceBusClient bus
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
             catch (Exception ex)
             {
-                // Por ejemplo: el servicio todavía no ha creado la tabla Outbox, o la base de datos no responde.
-                log.LogWarning(ex, "El relay no pudo leer el outbox; reintento en 2 s");
+                // For example: the service has not created the Outbox table yet, or the database is not responding.
+                log.LogWarning(ex, "The relay could not read the outbox; retrying in 2 s");
                 await Task.Delay(TimeSpan.FromSeconds(2), ct);
             }
         }
@@ -54,16 +54,16 @@ public class OutboxRelayWorker(IServiceScopeFactory scopes, ServiceBusClient bus
             .ToListAsync(ct);
         if (batch.Count == 0) return 0;
 
-        // 1) Reclamar el lote.
+        // 1) Claim the batch.
         foreach (var m in batch) m.LockedUntil = now + Lease;
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException)
         {
-            log.LogDebug("Otra instancia reclamó este lote; se omite");
+            log.LogDebug("Another instance claimed this batch; skipping");
             return 0;
         }
 
-        // 2) Publicar cada mensaje, por orden.
+        // 2) Publish each message, in order.
         for (var i = 0; i < batch.Count; i++)
         {
             var m = batch[i];
@@ -79,25 +79,25 @@ public class OutboxRelayWorker(IServiceScopeFactory scopes, ServiceBusClient bus
 
                 m.ProcessedAt = DateTime.UtcNow;
                 m.LockedUntil = null;
-                log.LogInformation("Publicado {Type} {Id} en la cola {Queue}", m.Type, m.Id, m.Destination);
+                log.LogInformation("Published {Type} {Id} to queue {Queue}", m.Type, m.Id, m.Destination);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                // Service Bus no responde (el cliente corta a los pocos segundos, ver Program.cs): se reintenta con espera creciente
-                // y se SUELTA el resto del lote para no encadenar más esperas con el reclamo caducando.
+                // Service Bus is not responding (the client times out after a few seconds, see Program.cs): retry with increasing backoff
+                // and RELEASE the rest of the batch so we do not chain more waits while the claim expires.
                 m.Attempts++;
                 m.LockedUntil = DateTime.UtcNow + TimeSpan.FromSeconds(Math.Min(Math.Pow(2, m.Attempts), 60));
-                log.LogWarning(ex, "No se pudo publicar {Type} {Id} (intento {Attempts})", m.Type, m.Id, m.Attempts);
+                log.LogWarning(ex, "Could not publish {Type} {Id} (attempt {Attempts})", m.Type, m.Id, m.Attempts);
                 for (var j = i + 1; j < batch.Count; j++) batch[j].LockedUntil = null;
                 break;
             }
         }
 
-        // 3) Marcar los publicados. Si esto falla, se republicarán y el Inbox del consumidor los descarta.
+        // 3) Mark the published ones. If this fails they will be republished and the consumer's Inbox discards them.
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException ex)
         {
-            log.LogWarning(ex, "El reclamo caducó antes de marcar el lote; se republicará (el inbox lo absorbe)");
+            log.LogWarning(ex, "The claim expired before the batch was marked; it will be republished (the inbox absorbs it)");
         }
         return batch.Count;
     }

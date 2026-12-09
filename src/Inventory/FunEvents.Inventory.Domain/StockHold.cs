@@ -1,8 +1,8 @@
 namespace FunEvents.Inventory.Domain;
 
 /// <summary>
-/// Resultado de procesar una petición de reserva. La clave es el ReservationId, así que procesar
-/// dos veces la misma reserva nunca descuenta dos veces (idempotencia a nivel de negocio).
+/// Result of processing a reservation request. The key is the ReservationId, so processing
+/// the same reservation twice never deducts twice (business-level idempotency).
 /// </summary>
 public class StockHold
 {

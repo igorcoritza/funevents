@@ -1,6 +1,6 @@
 namespace FunEvents.Reservations.Domain;
 
-/// <summary>Comprador conocido por el servicio de reservas (se identifica por su código de negocio, p. ej. U001).</summary>
+/// <summary>Buyer known to the reservations service (identified by its business code, e.g. U001).</summary>
 public class Buyer
 {
     private Buyer() { }

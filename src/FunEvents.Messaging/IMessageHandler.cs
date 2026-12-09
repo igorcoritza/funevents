@@ -1,21 +1,21 @@
 namespace FunEvents.Messaging;
 
 /// <summary>
-/// Procesa un mensaje recibido de una cola de Service Bus.
+/// Processes a message received from a Service Bus queue.
 ///
-/// REGLA 1 - IDEMPOTENCIA OBLIGATORIA. Service Bus (y el relay del outbox) entregan "al menos una vez":
-/// el mismo mensaje puede llegar dos o más veces. Todo handler debe dejar el sistema igual si se
-/// ejecuta N veces con el mismo mensaje. Hay dos capas de defensa, y las dos son necesarias:
-///   a) Inbox (transporte): el consumidor descarta un MessageId ya procesado. Lo hace
-///      <see cref="MessageConsumer{TDbContext}"/>; el handler no tiene que hacer nada.
-///   b) Clave de negocio (dominio): el handler no debe fiarse solo del Inbox, porque un mismo hecho
-///      de negocio puede viajar en mensajes con MessageId distinto (reenvío manual, bug del emisor,
-///      reproceso desde la dead-letter). Por eso cada handler se apoya en una clave natural
-///      (p. ej. ReservationId) o en una transición de estado que solo ocurre una vez.
+/// RULE 1 - IDEMPOTENCY IS MANDATORY. Service Bus (and the outbox relay) deliver "at least once":
+/// the same message can arrive two or more times. Every handler must leave the system unchanged if it
+/// runs N times with the same message. There are two layers of defense, and both are necessary:
+///   a) Inbox (transport): the consumer discards a MessageId that was already processed. This is done by
+///      <see cref="MessageConsumer{TDbContext}"/>; the handler does not need to do anything.
+///   b) Business key (domain): the handler must not rely on the Inbox alone, because the same business
+///      fact can travel in messages with a different MessageId (manual resend, sender bug,
+///      reprocessing from the dead-letter queue). So every handler relies on a natural key
+///      (e.g. ReservationId) or on a state transition that can only happen once.
 ///
-/// REGLA 2 - el handler NO llama a SaveChanges. El consumidor lo hace una sola vez, y así los
-/// cambios del handler, los mensajes que añada al outbox y la marca del inbox se guardan en
-/// una única transacción: o ocurre todo o nada.
+/// RULE 2 - the handler does NOT call SaveChanges. The consumer calls it once, so the handler's
+/// changes, the messages it adds to the outbox and the inbox mark are saved in a single
+/// transaction: either everything happens or nothing does.
 /// </summary>
 public interface IMessageHandler<in TMessage>
 {

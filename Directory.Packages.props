@@ -1,5 +1,5 @@
 <Project>
-  <!-- Única fuente de versiones de NuGet. Los .csproj solo indican el paquete, sin Version. -->
+  <!-- Single source of NuGet versions. The .csproj files only name the package, without Version. -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
@@ -23,7 +23,7 @@
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="10.10.0" />
   </ItemGroup>
 
-  <ItemGroup Label="Mensajería">
+  <ItemGroup Label="Messaging">
     <PackageVersion Include="Azure.Messaging.ServiceBus" Version="7.20.2" />
   </ItemGroup>
 

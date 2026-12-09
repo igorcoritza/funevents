@@ -5,7 +5,7 @@ namespace FunEvents.Reservations.Api.Infrastructure;
 
 public static class DbSeeder
 {
-    /// <summary>Aplica migraciones y carga compradores de ejemplo (idempotente).</summary>
+    /// <summary>Applies migrations and loads sample buyers (idempotent).</summary>
     public static async Task MigrateAndSeedAsync(this WebApplication app)
     {
         using var scope = app.Services.CreateScope();

@@ -11,7 +11,7 @@ public class InventoryDbContext(DbContextOptions<InventoryDbContext> options) : 
 
     protected override void OnModelCreating(ModelBuilder b)
     {
-        b.AddMessaging(); // tablas Outbox e Inbox (el relay lee el Outbox; el consumidor usa el Inbox)
+        b.AddMessaging(); // Outbox and Inbox tables (the relay reads the Outbox; the consumer uses the Inbox)
 
         b.Entity<EventStock>(e =>
         {

@@ -1,21 +1,21 @@
 namespace FunEvents.Contracts;
 
-// Mensajes entre servicios (Reservations <-> Inventory) y respuestas HTTP compartidas.
-// El nombre del tipo es el "Subject" del mensaje en Service Bus.
+// Messages between services (Reservations <-> Inventory) and shared HTTP responses.
+// The type name is the message "Subject" in Service Bus.
 
-/// <summary>Reservations -> Inventory (cola "inventory"): pide bloquear entradas.</summary>
+/// <summary>Reservations -> Inventory (queue "inventory"): asks to hold tickets.</summary>
 public record ReservationRequested(Guid ReservationId, string EventCode, int Quantity);
 
-/// <summary>Inventory -> Reservations (cola "reservations"): las entradas quedaron bloqueadas.</summary>
+/// <summary>Inventory -> Reservations (queue "reservations"): the tickets were held.</summary>
 public record StockReserved(Guid ReservationId);
 
-/// <summary>Inventory -> Reservations (cola "reservations"): no hay entradas suficientes.</summary>
+/// <summary>Inventory -> Reservations (queue "reservations"): not enough tickets.</summary>
 public record StockRejected(Guid ReservationId, string Reason);
 
 public record AvailabilityResponse(string EventCode, int Available);
 
-/// <summary>Cuerpo de POST /v1/events/{code}/reservations.</summary>
+/// <summary>Body of POST /v1/events/{code}/reservations.</summary>
 public record CreateReservationRequest(string UserCode, int Quantity);
 
-/// <summary>Estado = Pending | Confirmed | Rejected. RejectionReason solo si Rejected.</summary>
+/// <summary>Status = Pending | Confirmed | Rejected. RejectionReason only when Rejected.</summary>
 public record ReservationResponse(Guid Id, string EventCode, string UserCode, int Quantity, string Status, string? RejectionReason);

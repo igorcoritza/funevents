@@ -1,7 +1,7 @@
 <Project>
 
-  <!-- Configuración común a TODOS los proyectos de la solución.
-       Para cambiar de versión de .NET basta con modificar TargetFramework aquí. -->
+  <!-- Common settings for ALL projects in the solution.
+       To change the .NET version, just edit TargetFramework here. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>

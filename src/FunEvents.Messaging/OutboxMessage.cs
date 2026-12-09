@@ -1,22 +1,22 @@
 namespace FunEvents.Messaging;
 
 /// <summary>
-/// Mensaje pendiente de publicar. Se guarda en la MISMA transacción que el cambio de negocio
-/// que lo origina; un proceso aparte (FunEvents.OutboxRelay) lo publica en Service Bus.
+/// Message pending publication. It is saved in the SAME transaction as the business change
+/// that originates it; a separate process (FunEvents.OutboxRelay) publishes it to Service Bus.
 /// </summary>
 public class OutboxMessage
 {
     public Guid Id { get; set; }
-    /// <summary>Cola de Service Bus de destino.</summary>
+    /// <summary>Destination Service Bus queue.</summary>
     public required string Destination { get; set; }
-    /// <summary>Nombre del tipo del mensaje (se envía como Subject).</summary>
+    /// <summary>Message type name (sent as the Subject).</summary>
     public required string Type { get; set; }
     public required string Payload { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? ProcessedAt { get; set; }
     public int Attempts { get; set; }
-    /// <summary>Reclamo temporal: mientras sea futuro, otra instancia del relay no toca este mensaje.</summary>
+    /// <summary>Temporary claim: while it is in the future, another relay instance does not touch this message.</summary>
     public DateTime? LockedUntil { get; set; }
-    /// <summary>Token de concurrencia: si dos relays reclaman la misma fila, solo uno guarda.</summary>
+    /// <summary>Concurrency token: if two relays claim the same row, only one saves.</summary>
     public byte[] RowVersion { get; set; } = [];
 }

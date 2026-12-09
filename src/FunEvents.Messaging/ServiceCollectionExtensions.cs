@@ -6,7 +6,7 @@ namespace FunEvents.Messaging;
 
 public static class ServiceCollectionExtensions
 {
-    /// <summary>Registra el handler de un tipo de mensaje.</summary>
+    /// <summary>Registers the handler for a message type.</summary>
     public static IServiceCollection AddMessageHandler<TMessage, THandler>(this IServiceCollection services)
         where THandler : class, IMessageHandler<TMessage>
     {
@@ -15,7 +15,7 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>Arranca un consumidor de la cola indicada. Requiere un ServiceBusClient registrado.</summary>
+    /// <summary>Starts a consumer for the given queue. Requires a registered ServiceBusClient.</summary>
     public static IServiceCollection AddMessageConsumer<TDbContext>(this IServiceCollection services, string queue)
         where TDbContext : DbContext
     {

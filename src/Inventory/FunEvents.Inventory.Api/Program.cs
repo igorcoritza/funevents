@@ -7,17 +7,17 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.AddServiceDefaults(); // OpenTelemetry, health checks, resiliencia, service discovery
+builder.AddServiceDefaults(); // OpenTelemetry, health checks, resilience, service discovery
 
-// ÚNICO punto de la aplicación que conoce el tipo de base de datos.
-// El resto del código (dominio, DbContext, endpoints) solo depende de abstracciones de
-// Entity Framework Core y no sabe si por debajo hay SQL Server, PostgreSQL u otra.
-// Cambiar de base de datos = cambiar el paquete NuGet del proveedor de EF Core
-// (Aspire.Microsoft.EntityFrameworkCore.SqlServer) y esta línea, nada más.
+// ONLY place in the application that knows the database type.
+// The rest of the code (domain, DbContext, endpoints) only depends on Entity Framework Core
+// abstractions and does not know whether SQL Server, PostgreSQL or anything else is underneath.
+// Switching databases = changing the EF Core provider NuGet package
+// (Aspire.Microsoft.EntityFrameworkCore.SqlServer) and this line, nothing else.
 builder.AddSqlServerDbContext<InventoryDbContext>("inventorydb");
 
-// Service Bus: el servicio solo escribe en su outbox (lo publica FunEvents.OutboxRelay)
-// y consume los mensajes de su cola.
+// Service Bus: the service only writes to its outbox (published by FunEvents.OutboxRelay)
+// and consumes the messages of its queue.
 builder.AddAzureServiceBusClient("messaging");
 builder.Services.AddMessageHandler<ReservationRequested, ReservationRequestedHandler>();
 builder.Services.AddMessageConsumer<InventoryDbContext>("inventory");
@@ -27,7 +27,7 @@ builder.Services.AddProblemDetails();
 var app = builder.Build();
 
 app.UseExceptionHandler();
-app.MapDefaultEndpoints(); // /health y /alive
+app.MapDefaultEndpoints(); // /health and /alive
 app.MapAvailabilityEndpoints();
 
 await app.MigrateAndSeedAsync();

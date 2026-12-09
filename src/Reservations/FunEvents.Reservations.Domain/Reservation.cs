@@ -1,8 +1,8 @@
 namespace FunEvents.Reservations.Domain;
 
 /// <summary>
-/// Reserva de entradas. Nace Pending y pasa UNA sola vez a Confirmed o Rejected.
-/// Referencia al evento y al comprador por su código de negocio, no por Id (otros servicios).
+/// Ticket reservation. Starts as Pending and moves ONCE to Confirmed or Rejected.
+/// References the event and the buyer by their business code, not by Id (other services).
 /// </summary>
 public class Reservation
 {
@@ -34,7 +34,7 @@ public class Reservation
         };
     }
 
-    /// <summary>Idempotente: solo actúa desde Pending. Devuelve false si ya estaba resuelta.</summary>
+    /// <summary>Idempotent: only acts from Pending. Returns false if it was already resolved.</summary>
     public bool Confirm()
     {
         if (Status != ReservationStatus.Pending) return false;
@@ -42,7 +42,7 @@ public class Reservation
         return true;
     }
 
-    /// <summary>Idempotente: solo actúa desde Pending. Devuelve false si ya estaba resuelta.</summary>
+    /// <summary>Idempotent: only acts from Pending. Returns false if it was already resolved.</summary>
     public bool Reject(string reason)
     {
         if (Status != ReservationStatus.Pending) return false;

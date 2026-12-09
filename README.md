@@ -95,7 +95,7 @@ dotnet test
 
 They cover the reservation flow, validation errors, an event that already started, **50 parallel reservations over a
 capacity of 5** (exactly 5 confirmed), the **idempotency** of the queue consumers, a **poison message reaching the dead-letter
-queue** (the reservation ends `Rejected`), and the trace id kept across the asynchronous hops.
+queue** (the reservation ends `Rejected`), a message of an unknown type being **parked**, and the trace id kept across the asynchronous hops.
 
 ## Repository layout
 

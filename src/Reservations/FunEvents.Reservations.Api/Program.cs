@@ -24,6 +24,7 @@ builder.AddAzureServiceBusClient("messaging");
 builder.Services.AddUnitOfWork<ReservationsDbContext>();
 builder.Services.AddScoped<IReservationRepository, ReservationRepository>();
 builder.Services.AddScoped<IBuyerRepository, BuyerRepository>();
+builder.Services.AddScoped<IParkedMessageRepository, ParkedMessageRepository>();
 builder.Services.AddMessageHandler<StockReserved, StockReservedHandler>();
 builder.Services.AddMessageHandler<StockRejected, StockRejectedHandler>();
 builder.Services.AddMessageConsumer<ReservationsDbContext>("reservations");

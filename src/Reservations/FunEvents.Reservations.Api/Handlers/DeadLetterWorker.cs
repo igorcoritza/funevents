@@ -11,7 +11,8 @@ namespace FunEvents.Reservations.Api.Handlers;
 /// reservation (see <see cref="DeadLetterPolicy"/>). Reservations owns the whole flow, so it handles its own failures:
 ///   - "inventory" DLQ:    ReservationRequested that Inventory could not process;
 ///   - "reservations" DLQ: StockReserved / StockRejected that this service could not process.
-/// Messages it does not understand stay in the DLQ and are logged, they are never lost.
+/// Messages it does not understand are parked in the ParkedMessages table (never lost, never read again in a loop).
+/// Every message read here is completed, so the DLQ empties.
 /// </summary>
 public class DeadLetterWorker(ServiceBusClient bus, IServiceScopeFactory scopes, ILogger<DeadLetterWorker> log) : BackgroundService
 {
@@ -48,22 +49,21 @@ public class DeadLetterWorker(ServiceBusClient bus, IServiceScopeFactory scopes,
         {
             using var scope = scopes.CreateScope();
             var outcome = await DeadLetterPolicy.ApplyAsync(
-                message.Subject, message.Body.ToString(),
+                new DeadLetterPolicy.Message(message.MessageId, queue, message.Subject, message.Body.ToString(), message.DeadLetterReason),
                 scope.ServiceProvider.GetRequiredService<IReservationRepository>(),
+                scope.ServiceProvider.GetRequiredService<IParkedMessageRepository>(),
                 scope.ServiceProvider.GetRequiredService<IOutbox>(), ct);
 
-            if (outcome == DeadLetterPolicy.Outcome.Ignored)
-            {
-                log.LogError("Dead-lettered {Type} {Id} in {Queue} needs manual attention (reason: {Reason})",
-                    message.Subject, message.MessageId, queue, message.DeadLetterReason);
-                await receiver.AbandonMessageAsync(message, cancellationToken: ct); // it stays in the DLQ
-                return;
-            }
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(ct); // reservation + outbox (or parked row)
 
-            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(ct); // reservation + outbox together
-            log.LogWarning("Dead-lettered {Type} {Id} from {Queue} handled (reason: {Reason})",
-                message.Subject, message.MessageId, queue, message.DeadLetterReason);
-            await receiver.CompleteMessageAsync(message, ct);
+            if (outcome == DeadLetterPolicy.Outcome.Parked)
+                log.LogError("Dead-lettered {Type} {Id} from {Queue} is not part of the reservation flow; parked for manual review (reason: {Reason})",
+                    message.Subject, message.MessageId, queue, message.DeadLetterReason);
+            else
+                log.LogWarning("Dead-lettered {Type} {Id} from {Queue} handled (reason: {Reason})",
+                    message.Subject, message.MessageId, queue, message.DeadLetterReason);
+
+            await receiver.CompleteMessageAsync(message, ct); // if the process dies before this, a repeat is harmless (idempotent)
         }
         catch (DbUpdateConcurrencyException)
         {

@@ -8,6 +8,7 @@ public class ReservationsDbContext(DbContextOptions<ReservationsDbContext> optio
 {
     public DbSet<Reservation> Reservations => Set<Reservation>();
     public DbSet<Buyer> Buyers => Set<Buyer>();
+    public DbSet<ParkedMessage> ParkedMessages => Set<ParkedMessage>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -19,6 +20,16 @@ public class ReservationsDbContext(DbContextOptions<ReservationsDbContext> optio
             e.HasIndex(x => x.Code).IsUnique();
             e.Property(x => x.Code).HasMaxLength(50);
             e.Property(x => x.Name).HasMaxLength(200);
+        });
+
+        b.Entity<ParkedMessage>(e =>
+        {
+            e.ToTable("ParkedMessages");
+            e.HasKey(x => x.MessageId);
+            e.Property(x => x.MessageId).HasMaxLength(200);
+            e.Property(x => x.Queue).HasMaxLength(100);
+            e.Property(x => x.Subject).HasMaxLength(200);
+            e.Property(x => x.DeadLetterReason).HasMaxLength(500);
         });
 
         b.Entity<Reservation>(e =>

@@ -50,4 +50,19 @@ public class DeadLetterTests(SystemFixture system)
 
         Assert.Equal(before, await system.Api.GetAvailabilityAsync("ROCK2026"));
     }
+
+    [Fact]
+    public async Task A_message_of_an_unknown_type_is_parked_and_does_not_loop()
+    {
+        // The Reservations consumer cannot route it (no handler), so Service Bus dead-letters it at once.
+        var messageId = Guid.NewGuid();
+        await InsertOutboxAsync(system.InventoryDb, messageId, "reservations", "MysteryMessage", "{\"Hello\":\"world\"}");
+
+        await Eventually.TrueAsync(async () =>
+            await system.ScalarAsync(system.ReservationsDb, $"SELECT COUNT(*) FROM ParkedMessages WHERE MessageId = '{messageId}' AND Subject = 'MysteryMessage' AND Queue = 'reservations'") == 1);
+
+        // It left the dead-letter queue: after a few worker cycles it is still stored exactly once.
+        await Task.Delay(TimeSpan.FromSeconds(12));
+        Assert.Equal(1, await system.ScalarAsync(system.ReservationsDb, $"SELECT COUNT(*) FROM ParkedMessages WHERE MessageId = '{messageId}'"));
+    }
 }

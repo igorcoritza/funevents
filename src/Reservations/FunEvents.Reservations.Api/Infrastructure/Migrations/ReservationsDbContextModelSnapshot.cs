@@ -116,6 +116,37 @@ namespace FunEvents.Reservations.Api.Infrastructure.Migrations
                     b.ToTable("Buyers", (string)null);
                 });
 
+            modelBuilder.Entity("FunEvents.Reservations.Domain.ParkedMessage", b =>
+                {
+                    b.Property<string>("MessageId")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DeadLetterReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("ParkedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Queue")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Subject")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("MessageId");
+
+                    b.ToTable("ParkedMessages", (string)null);
+                });
+
             modelBuilder.Entity("FunEvents.Reservations.Domain.Reservation", b =>
                 {
                     b.Property<Guid>("Id")

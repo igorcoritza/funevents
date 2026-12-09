@@ -26,6 +26,13 @@ public sealed class FakeInventoryRepository : IInventoryRepository
     public void AddHold(StockHold hold) => Holds.Add(hold);
 }
 
+public sealed class FakeParkedMessageRepository : IParkedMessageRepository
+{
+    public List<ParkedMessage> Messages { get; } = [];
+    public Task<bool> ExistsAsync(string messageId, CancellationToken ct) => Task.FromResult(Messages.Any(m => m.MessageId == messageId));
+    public void Add(ParkedMessage message) => Messages.Add(message);
+}
+
 public sealed class FakeReservationRepository : IReservationRepository
 {
     public List<Reservation> Reservations { get; } = [];

@@ -90,8 +90,11 @@ public class DeadLetterPolicyTests
 
     private static string Body(Guid id) => $"{{\"ReservationId\":\"{id}\",\"EventCode\":null,\"Quantity\":3}}";
 
-    private Task<DeadLetterPolicy.Outcome> Apply(string? subject, string body) =>
-        DeadLetterPolicy.ApplyAsync(subject, body, _reservations, _outbox, CancellationToken.None);
+    private readonly FakeParkedMessageRepository _parked = new();
+
+    private Task<DeadLetterPolicy.Outcome> Apply(string? subject, string body, string messageId = "m-1") =>
+        DeadLetterPolicy.ApplyAsync(new DeadLetterPolicy.Message(messageId, "inventory", subject, body, "MaxDeliveryCountExceeded"),
+            _reservations, _parked, _outbox, CancellationToken.None);
 
     [Theory]
     [InlineData("ReservationRequested")]
@@ -146,12 +149,35 @@ public class DeadLetterPolicyTests
     [InlineData("ReservationRequested", "not json")]
     [InlineData("ReservationRequested", "{\"Quantity\":1}")]                         // no ReservationId
     [InlineData("ReservationRequested", "{\"ReservationId\":\"nope\"}")]            // not a Guid
-    public async Task Messages_it_does_not_understand_are_ignored_and_stay_in_the_DLQ(string? subject, string body)
+    public async Task Messages_it_does_not_understand_are_parked_with_everything_needed_to_investigate(string? subject, string body)
     {
-        var outcome = await Apply(subject, body);
+        var outcome = await Apply(subject, body, "m-42");
 
-        Assert.Equal(DeadLetterPolicy.Outcome.Ignored, outcome);
-        Assert.Equal(ReservationStatus.Pending, _reservation.Status);
+        Assert.Equal(DeadLetterPolicy.Outcome.Parked, outcome);
+        var parked = Assert.Single(_parked.Messages);
+        Assert.Equal("m-42", parked.MessageId);
+        Assert.Equal("inventory", parked.Queue);
+        Assert.Equal(subject, parked.Subject);
+        Assert.Equal(body, parked.Body);
+        Assert.Equal("MaxDeliveryCountExceeded", parked.DeadLetterReason);
+        Assert.Equal(ReservationStatus.Pending, _reservation.Status); // the reservation is not touched
         Assert.Empty(_outbox.Sent);
+    }
+
+    [Fact]
+    public async Task Parking_the_same_message_twice_stores_it_once()
+    {
+        await Apply("Mystery", "{}", "m-7");
+        await Apply("Mystery", "{}", "m-7"); // redelivered after a crash before completing it
+
+        Assert.Single(_parked.Messages);
+    }
+
+    [Fact]
+    public async Task Messages_of_the_flow_are_not_parked()
+    {
+        await Apply("ReservationRequested", Body(_reservation.Id));
+
+        Assert.Empty(_parked.Messages);
     }
 }

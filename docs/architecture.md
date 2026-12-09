@@ -248,7 +248,11 @@ idempotently, by the state of the `StockHold`:
 
 Why the DLQ and not a timer: the reservation is rejected only when delivery has definitively failed, never because the
 system is merely slow or Inventory is down for a while (the messages wait in the queue and are processed on recovery).
-Messages the worker does not understand stay in the DLQ and are logged, they are not lost. A confirmation racing
+A message that is not part of the flow (an unknown type, an unreadable body, or a `ReservationFailed` that Inventory
+could not process) is **parked**: stored in the `ParkedMessages` table of the Reservations database with its queue,
+subject, body and dead-letter reason, logged as an error, and removed from the DLQ. Nothing is lost, the DLQ empties,
+and the worker never reads the same message in a loop. The table key is the Service Bus `MessageId`, so parking the
+same message twice (a crash before completing it) is harmless. A confirmation racing
 with this rejection cannot also win: `Reservation.RowVersion` makes one of the two saves fail and be re-evaluated.
 
 ## 8. Concurrency
@@ -305,6 +309,7 @@ What the prototype deliberately leaves out:
 | Authentication and authorization, partner credentials, rate limiting | Would live at the gateway plus per-service authorization. |
 | Payments | A reservation holds stock; there is no charge. |
 | `Idempotency-Key` header on `POST` | Today two identical POSTs create two reservations. |
+| Reviewing and replaying `ParkedMessages` | They are only stored today; a human reads them with SQL. An admin endpoint to list and replay them would be the next step. |
 | Cleanup of the Outbox and Inbox tables | Processed rows are kept forever; a periodic purge (for example older than 7 days) is needed in production. |
 | Cancellation | No way to cancel a reservation or return its stock. |
 | Webhooks / push notifications | Clients poll. |

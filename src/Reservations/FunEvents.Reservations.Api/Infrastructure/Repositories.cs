@@ -12,6 +12,14 @@ public class ReservationRepository(ReservationsDbContext db) : IReservationRepos
     public void Add(Reservation reservation) => db.Reservations.Add(reservation);
 }
 
+public class ParkedMessageRepository(ReservationsDbContext db) : IParkedMessageRepository
+{
+    public Task<bool> ExistsAsync(string messageId, CancellationToken ct) =>
+        db.ParkedMessages.AnyAsync(m => m.MessageId == messageId, ct);
+
+    public void Add(ParkedMessage message) => db.ParkedMessages.Add(message);
+}
+
 public class BuyerRepository(ReservationsDbContext db) : IBuyerRepository
 {
     public Task<bool> ExistsAsync(string code, CancellationToken ct) =>

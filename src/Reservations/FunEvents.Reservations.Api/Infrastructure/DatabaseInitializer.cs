@@ -3,7 +3,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FunEvents.Reservations.Api.Infrastructure;
 
-public static class DbSeeder
+/// <summary>
+/// Creates/updates the schema and loads demo data. Together with the repositories and the DbContext, this is the
+/// only place that touches the DbContext directly: migrations and seeding are infrastructure, not use cases.
+/// Endpoints, handlers and the domain use repositories instead.
+/// </summary>
+public static class DatabaseInitializer
 {
     /// <summary>Applies migrations and loads sample buyers (idempotent).</summary>
     public static async Task MigrateAndSeedAsync(this WebApplication app)

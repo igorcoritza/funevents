@@ -116,7 +116,7 @@ never the `DbContext`.
 | Scale a relay | `.WithReplicas(n)` on the relay resource in `AppHost.cs` |
 | Add or change a gateway route | `ReverseProxy` section of `src/FunEvents.Gateway/appsettings.json` |
 | Add a migration | `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/<Service>/FunEvents.<Service>.Api --output-dir Infrastructure/Migrations` |
-| Change seed data | The `DbSeeder` of each service (Inventory seeds its own copy of the capacities) |
+| Change seed data | The `DatabaseInitializer` of each service (Inventory seeds its own copy of the capacities) |
 
 ## Conventions
 

@@ -27,7 +27,9 @@ var reservations = builder.AddDotnetProject("reservations", "../Reservations/Fun
     .WithReference(catalog).WaitFor(catalog); // HTTP call to validate that the event exists
 
 // Same project (FunEvents.OutboxRelay), one instance per service: each one reads the outbox of ITS OWN database.
-// They scale independently with WithReplicas(n).
+// To run more instances of a relay, add another resource with the same project and the same "outboxdb" reference
+// (for example "inventory-relay-2"); the batch claim makes that safe. WithReplicas(n) did not start a second
+// instance with this AppHost, so it is not used.
 var relayProject = "../FunEvents.OutboxRelay/FunEvents.OutboxRelay.csproj";
 
 builder.AddDotnetProject("inventory-relay", relayProject)

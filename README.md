@@ -129,7 +129,7 @@ never the `DbContext`.
 | Change a NuGet version | `Directory.Packages.props` (projects never carry a `Version`) |
 | Add a query or a write to a service | Its repository interface (Domain) and implementation (`Api/Infrastructure`) |
 | Use another database engine | The EF Core provider package and the single `AddSqlServerDbContext` line in each service's `Program.cs` (and `DesignTimeFactory`), then regenerate migrations |
-| Scale a relay | `.WithReplicas(n)` on the relay resource in `AppHost.cs` |
+| Scale a relay | Add another resource in `AppHost.cs` with the same project and `outboxdb` reference as the relay (for example `inventory-relay-2`); `WithReplicas(n)` did not start a second instance here |
 | Add or change a gateway route | `ReverseProxy` section of `src/FunEvents.Gateway/appsettings.json` |
 | Add a migration | `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/<Service>/FunEvents.<Service>.Api --output-dir Infrastructure/Migrations` |
 | Change seed data | The `DatabaseInitializer` of each service (Inventory seeds its own copy of the capacities) |

@@ -21,18 +21,22 @@ public static class ReservationEndpoints
             if (!await buyers.ExistsAsync(buyerCode, ct))
                 return Problem(404, "User not found", $"User '{request.UserCode}' does not exist.");
 
-            bool eventExists;
-            try { eventExists = await catalog.EventExistsAsync(code, ct); }
+            EventResponse? ev;
+            try { ev = await catalog.GetEventAsync(code, ct); }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 // Catalog down, timeout or open circuit breaker (Polly): a dependency failure, not a 500.
                 log.LogWarning(ex, "Could not query Catalog for event {Code}", code);
                 return Problem(503, "Catalog unavailable", "The event could not be checked. Please try again later.");
             }
-            if (!eventExists)
+            if (ev is null)
                 return Problem(404, "Event not found", $"Event '{code}' does not exist.");
 
-            var reservation = Reservation.Create(code, buyerCode, request.Quantity);
+            var now = DateTime.UtcNow;
+            if (Reservation.HasStarted(ev.StartsAt, now))
+                return Problem(409, "Event already started", $"Event '{code}' has already started and cannot be booked.");
+
+            var reservation = Reservation.Create(code, buyerCode, request.Quantity, ev.StartsAt, now);
             reservations.Add(reservation);
             // Same transaction: the reservation and the message for Inventory are saved together (outbox).
             outbox.Add("inventory", new ReservationRequested(reservation.Id, reservation.EventCode, reservation.Quantity));

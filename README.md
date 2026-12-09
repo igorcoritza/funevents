@@ -65,7 +65,7 @@ All requests go through the gateway. Errors are `application/problem+json`.
 |---|---|---|
 | `GET /v1/events/{code}` | Catalog | `200` event, `404` |
 | `GET /v1/events/{code}/availability` | Inventory | `200` available tickets, `404` |
-| `POST /v1/events/{code}/reservations` body `{"userCode":"U001","quantity":2}` | Reservations | `202` + `Location` (status `Pending`), `400` invalid quantity, `404` unknown user or event, `503` Catalog unavailable |
+| `POST /v1/events/{code}/reservations` body `{"userCode":"U001","quantity":2}` | Reservations | `202` + `Location` (status `Pending`), `400` invalid quantity, `404` unknown user or event, `409` the event has already started, `503` Catalog unavailable |
 | `GET /v1/reservations/{id}` | Reservations | `200` (`Pending` / `Confirmed` / `Rejected`), `404` |
 
 ```bash
@@ -76,15 +76,26 @@ curl -i -X POST http://localhost:5080/v1/events/ROCK2026/reservations \
 
 ## Run the tests
 
-Integration tests start the whole system through the AppHost (Docker required) and talk to it only through the
-gateway. Stop the system first: the tests use the same fixed gateway port (5080).
+There are two test projects.
+
+**Unit tests** (`tests/FunEvents.UnitTests`) need no Docker and run in milliseconds. They cover the domain rules
+(stock never negative, a reservation moves out of `Pending` only once, the dead-letter policy, events that already started) and the
+message handlers with fake repositories, including that **delivering the same message twice is harmless**.
+
+```bash
+dotnet test tests/FunEvents.UnitTests
+```
+
+**Integration tests** (`tests/FunEvents.IntegrationTests`) start the whole system through the AppHost (Docker required)
+and talk to it only through the gateway. Stop the system first: the tests use the same fixed gateway port (5080).
 
 ```bash
 dotnet test
 ```
 
-They cover the reservation flow, validation errors, **50 parallel reservations over a capacity of 5** (exactly 5
-confirmed) and the **idempotency** of the queue consumers.
+They cover the reservation flow, validation errors, an event that already started, **50 parallel reservations over a
+capacity of 5** (exactly 5 confirmed), the **idempotency** of the queue consumers, a **poison message reaching the dead-letter
+queue** (the reservation ends `Rejected`), and the trace id kept across the asynchronous hops.
 
 ## Repository layout
 
@@ -101,6 +112,7 @@ src/
   Inventory/                  FunEvents.Inventory.Domain + FunEvents.Inventory.Api
   Reservations/               FunEvents.Reservations.Domain + FunEvents.Reservations.Api
 tests/
+  FunEvents.UnitTests/        Domain and handler unit tests (no Docker)
   FunEvents.IntegrationTests/ Aspire-based integration tests
 docs/                         Architecture and idempotency
 ```
@@ -130,5 +142,5 @@ never the `DbContext`.
 
 ## Known limits
 
-No authentication, payments, cancellation, `Idempotency-Key` header or automatic expiry of `Pending` reservations;
+No authentication, payments, cancellation or `Idempotency-Key` header;
 see [docs/architecture.md](docs/architecture.md#12-known-limits-and-next-steps) for the full list.

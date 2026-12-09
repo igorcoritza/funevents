@@ -19,9 +19,12 @@ public static class DatabaseInitializer
 
         if (!await db.Events.AnyAsync())
         {
+            // Dates are relative to the first start so the demo events are always in the future (or, for the archived one, the past).
+            var now = DateTime.UtcNow;
             db.Events.AddRange(
-                Event.Create("ROCK2026", "Rock Festival 2026", new DateTime(2026, 7, 10, 21, 0, 0, DateTimeKind.Utc), capacity: 100),
-                Event.Create("TEATRO2026", "Theatre play (small capacity)", new DateTime(2026, 9, 5, 20, 0, 0, DateTimeKind.Utc), capacity: 5));
+                Event.Create("ROCK2026", "Rock Festival 2026", now.AddMonths(6), capacity: 100),
+                Event.Create("TEATRO2026", "Theatre play (small capacity)", now.AddMonths(3), capacity: 5),
+                Event.Create("ARCHIVED2025", "Past concert (already held)", now.AddMonths(-1), capacity: 50)); // cannot be booked
             await db.SaveChangesAsync();
         }
     }

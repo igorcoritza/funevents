@@ -31,6 +31,8 @@ builder.Services.AddMessageConsumer<ReservationsDbContext>("reservations");
 // The only synchronous call: check that the event exists in Catalog (address resolved by Aspire).
 builder.Services.AddHttpClient<CatalogClient>(c => c.BaseAddress = new Uri("https+http://catalog"));
 
+builder.Services.AddHostedService<DeadLetterWorker>(); // rejects reservations whose messages were dead-lettered
+
 builder.Services.AddProblemDetails();
 
 var app = builder.Build();

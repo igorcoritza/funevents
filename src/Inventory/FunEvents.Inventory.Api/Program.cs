@@ -23,6 +23,7 @@ builder.AddAzureServiceBusClient("messaging");
 builder.Services.AddUnitOfWork<InventoryDbContext>();
 builder.Services.AddScoped<IInventoryRepository, InventoryRepository>();
 builder.Services.AddMessageHandler<ReservationRequested, ReservationRequestedHandler>();
+builder.Services.AddMessageHandler<ReservationFailed, ReservationFailedHandler>();
 builder.Services.AddMessageConsumer<InventoryDbContext>("inventory");
 
 builder.Services.AddProblemDetails();

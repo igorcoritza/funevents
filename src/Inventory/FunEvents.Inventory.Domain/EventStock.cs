@@ -27,4 +27,10 @@ public class EventStock
         Available -= quantity;
         return true;
     }
+
+    /// <summary>Gives tickets back (a reservation that will never be confirmed). Non-positive quantities are ignored.</summary>
+    public void Release(int quantity)
+    {
+        if (quantity > 0) Available += quantity;
+    }
 }

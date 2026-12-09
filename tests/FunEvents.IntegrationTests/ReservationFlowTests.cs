@@ -27,6 +27,15 @@ public class ReservationFlowTests(SystemFixture system)
     }
 
     [Fact]
+    public async Task An_event_that_already_started_can_not_be_booked()
+    {
+        var (response, body) = await Api.ReserveAsync("ARCHIVED2025", "U001", 1);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Null(body);
+    }
+
+    [Fact]
     public async Task Codes_are_case_insensitive()
     {
         var (response, body) = await Api.ReserveAsync("rock2026", "u002", 1);

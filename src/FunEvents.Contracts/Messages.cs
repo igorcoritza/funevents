@@ -12,6 +12,13 @@ public record StockReserved(Guid ReservationId);
 /// <summary>Inventory -> Reservations (queue "reservations"): not enough tickets.</summary>
 public record StockRejected(Guid ReservationId, string Reason);
 
+/// <summary>
+/// Reservations -> Inventory (queue "inventory"): the reservation FAILED for good (one of its messages ended in the
+/// dead-letter queue). Inventory releases the tickets if it had already held them, or records that this reservation
+/// must never be granted (a late request).
+/// </summary>
+public record ReservationFailed(Guid ReservationId, string EventCode, int Quantity);
+
 public record AvailabilityResponse(string EventCode, int Available);
 
 /// <summary>Body of POST /v1/events/{code}/reservations.</summary>

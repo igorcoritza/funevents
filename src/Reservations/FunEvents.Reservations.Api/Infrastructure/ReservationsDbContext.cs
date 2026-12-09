@@ -30,6 +30,7 @@ public class ReservationsDbContext(DbContextOptions<ReservationsDbContext> optio
             e.Property(x => x.BuyerCode).HasMaxLength(50);
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.RejectionReason).HasMaxLength(200);
+            e.Property(x => x.RowVersion).IsRowVersion();
         });
     }
 

@@ -15,4 +15,15 @@ public class StockHold
 
     public static StockHold Create(Guid reservationId, string eventCode, int quantity, bool granted) =>
         new() { ReservationId = reservationId, EventCode = eventCode, Quantity = quantity, Granted = granted };
+
+    /// <summary>
+    /// Gives up the hold. Returns true only the first time and only if tickets were actually held, so the caller
+    /// returns them to the stock exactly once (idempotent).
+    /// </summary>
+    public bool Release()
+    {
+        if (!Granted) return false;
+        Granted = false;
+        return true;
+    }
 }

@@ -122,12 +122,14 @@ idempotent and atomic, see [idempotency.md](idempotency.md)). Examples of rules 
 
 - `EventStock.TryReserve(qty)`: never lets `Available` go negative.
 - `Reservation.Confirm()` / `Reject()`: only act from `Pending`; a resolved reservation never changes again.
+- `Reservation.Create(...)`: refuses an event that has already started (the API answers `409`).
 
 ```mermaid
 stateDiagram-v2
     [*] --> Pending: POST /reservations (202)
     Pending --> Confirmed: StockReserved
     Pending --> Rejected: StockRejected
+    Pending --> Rejected: message dead-lettered
     Confirmed --> [*]
     Rejected --> [*]
 ```
@@ -227,6 +229,28 @@ Result: one trace in the Aspire dashboard with the HTTP request, both queues and
 trace id (OpenTelemetry adds it), so filtering logs by it shows everything that happened for one booking.
 The code is in `FunEvents.Messaging/MessagingTelemetry.cs`; the sources are registered in `ServiceDefaults`.
 
+### A reservation never stays Pending when its messages are lost for good
+
+Service Bus redelivers a message that fails and, after the delivery limit, moves it to the **dead-letter queue** (DLQ).
+Nobody would ever answer the client then, so the Reservations service runs a small worker (`DeadLetterWorker`) that
+reads the DLQ of both queues of the flow:
+
+| DLQ | Message found there | Meaning |
+|---|---|---|
+| `inventory` | `ReservationRequested` | Inventory could not process the request |
+| `reservations` | `StockReserved` / `StockRejected` | Reservations could not process the answer |
+
+For each one, `DeadLetterPolicy` rejects the reservation (reason "Processing failed (message dead-lettered)") if it is
+still `Pending`, and in the same transaction adds a `ReservationFailed` message to the outbox. Inventory handles it
+idempotently, by the state of the `StockHold`:
+- tickets were held (for example the answer was lost): they are **given back**, once; a repeated message changes nothing;
+- no hold exists yet: a hold that is **not granted** is recorded, so a late `ReservationRequested` becomes a no-op.
+
+Why the DLQ and not a timer: the reservation is rejected only when delivery has definitively failed, never because the
+system is merely slow or Inventory is down for a while (the messages wait in the queue and are processed on recovery).
+Messages the worker does not understand stay in the DLQ and are logged, they are not lost. A confirmation racing
+with this rejection cannot also win: `Reservation.RowVersion` makes one of the two saves fail and be re-evaluated.
+
 ## 8. Concurrency
 
 Selling the last tickets is the classic race. Inventory protects `EventStock` with an optimistic concurrency token
@@ -263,9 +287,14 @@ None of this is implemented in the prototype; it is how the architecture is mean
 
 ## 11. Testing
 
-Integration tests (`tests/FunEvents.IntegrationTests`) start the whole system through the real AppHost and use it only
-through the gateway. They cover the reservation flow, validation errors, the 50-in-parallel concurrency scenario, and
-idempotency (same reservation in two messages, same message delivered twice, late or duplicated results).
+**Unit tests** (`tests/FunEvents.UnitTests`, no Docker, milliseconds) cover the domain rules and the message handlers
+with fake repositories (this is what the repository pattern buys): stock never negative, one-way state changes,
+the dead-letter policy, events that already started, and handlers that are idempotent when a message is delivered more than once.
+
+**Integration tests** (`tests/FunEvents.IntegrationTests`) start the whole system through the real AppHost and use it
+only through the gateway. They cover the reservation flow, validation errors, an event that already started, the
+50-in-parallel concurrency scenario, idempotency (same reservation in two messages, same message delivered twice, late
+or duplicated results), a poison message reaching the dead-letter queue (the reservation is rejected), giving the tickets back exactly once, and the trace id.
 
 ## 12. Known limits and next steps
 
@@ -276,7 +305,7 @@ What the prototype deliberately leaves out:
 | Authentication and authorization, partner credentials, rate limiting | Would live at the gateway plus per-service authorization. |
 | Payments | A reservation holds stock; there is no charge. |
 | `Idempotency-Key` header on `POST` | Today two identical POSTs create two reservations. |
-| Automatic expiry of `Pending` reservations | If Inventory never answers, the reservation stays `Pending`. A timeout job would reject it and release the stock. |
+| Cleanup of the Outbox and Inbox tables | Processed rows are kept forever; a periodic purge (for example older than 7 days) is needed in production. |
 | Cancellation | No way to cancel a reservation or return its stock. |
 | Webhooks / push notifications | Clients poll. |
 | Slow `503` when Catalog is down | The default resilience timeout makes the call take about 30 s before failing; it could be lowered. |

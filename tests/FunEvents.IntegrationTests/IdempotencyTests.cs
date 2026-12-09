@@ -1,7 +1,7 @@
 namespace FunEvents.IntegrationTests;
 
 /// <summary>
-/// Queue consumers must be idempotent (see docs/idempotencia.md). These tests inject messages straight into
+/// Queue consumers must be idempotent (see docs/idempotency.md). These tests inject messages straight into
 /// a service's outbox, exactly as the service itself would, and check the effect of delivering them twice.
 /// </summary>
 [Collection(SystemCollection.Name)]

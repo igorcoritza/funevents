@@ -1,9 +1,7 @@
 using FunEvents.Contracts;
 using FunEvents.Messaging;
 using FunEvents.Reservations.Api.Clients;
-using FunEvents.Reservations.Api.Infrastructure;
 using FunEvents.Reservations.Domain;
-using Microsoft.EntityFrameworkCore;
 
 namespace FunEvents.Reservations.Api.Endpoints;
 
@@ -13,13 +11,14 @@ public static class ReservationEndpoints
     {
         // Creates the reservation as Pending and replies 202: confirmation is asynchronous (Inventory).
         app.MapPost("/v1/events/{code}/reservations", async (
-            string code, CreateReservationRequest request, ReservationsDbContext db, CatalogClient catalog, ILogger<Program> log, CancellationToken ct) =>
+            string code, CreateReservationRequest request, IBuyerRepository buyers, IReservationRepository reservations, IOutbox outbox, IUnitOfWork uow,
+            CatalogClient catalog, ILogger<Program> log, CancellationToken ct) =>
         {
             if (request.Quantity is < 1 or > Reservation.MaxQuantity)
                 return Problem(400, "Invalid quantity", $"The quantity must be between 1 and {Reservation.MaxQuantity}.");
 
             var buyerCode = (request.UserCode ?? "").Trim().ToUpperInvariant();
-            if (!await db.Buyers.AnyAsync(b => b.Code == buyerCode, ct))
+            if (!await buyers.ExistsAsync(buyerCode, ct))
                 return Problem(404, "User not found", $"User '{request.UserCode}' does not exist.");
 
             bool eventExists;
@@ -34,17 +33,17 @@ public static class ReservationEndpoints
                 return Problem(404, "Event not found", $"Event '{code}' does not exist.");
 
             var reservation = Reservation.Create(code, buyerCode, request.Quantity);
-            db.Reservations.Add(reservation);
+            reservations.Add(reservation);
             // Same transaction: the reservation and the message for Inventory are saved together (outbox).
-            db.AddToOutbox("inventory", new ReservationRequested(reservation.Id, reservation.EventCode, reservation.Quantity));
-            await db.SaveChangesAsync(ct);
+            outbox.Add("inventory", new ReservationRequested(reservation.Id, reservation.EventCode, reservation.Quantity));
+            await uow.SaveChangesAsync(ct);
 
             return Results.Accepted($"/v1/reservations/{reservation.Id}", ToResponse(reservation));
         });
 
-        app.MapGet("/v1/reservations/{id:guid}", async (Guid id, ReservationsDbContext db, CancellationToken ct) =>
+        app.MapGet("/v1/reservations/{id:guid}", async (Guid id, IReservationRepository reservations, CancellationToken ct) =>
         {
-            var reservation = await db.Reservations.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id, ct);
+            var reservation = await reservations.GetAsync(id, ct);
             return reservation is null
                 ? Problem(404, "Reservation not found", $"Reservation '{id}' does not exist.")
                 : Results.Ok(ToResponse(reservation));

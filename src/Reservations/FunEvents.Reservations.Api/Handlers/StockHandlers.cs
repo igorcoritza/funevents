@@ -1,7 +1,6 @@
 using FunEvents.Contracts;
 using FunEvents.Messaging;
-using FunEvents.Reservations.Api.Infrastructure;
-using Microsoft.EntityFrameworkCore;
+using FunEvents.Reservations.Domain;
 
 namespace FunEvents.Reservations.Api.Handlers;
 
@@ -10,21 +9,21 @@ namespace FunEvents.Reservations.Api.Handlers;
 /// a repeated StockReserved (same or different MessageId) changes nothing. The consumer's Inbox covers the
 /// resend of the same MessageId. It does not call SaveChanges: the consumer does.
 /// </summary>
-public class StockReservedHandler(ReservationsDbContext db) : IMessageHandler<StockReserved>
+public class StockReservedHandler(IReservationRepository reservations) : IMessageHandler<StockReserved>
 {
     public async Task HandleAsync(StockReserved msg, CancellationToken ct)
     {
-        var reservation = await db.Reservations.SingleOrDefaultAsync(r => r.Id == msg.ReservationId, ct);
+        var reservation = await reservations.GetAsync(msg.ReservationId, ct);
         reservation?.Confirm();
     }
 }
 
 /// <summary>Same as StockReservedHandler: only transitions from Pending.</summary>
-public class StockRejectedHandler(ReservationsDbContext db) : IMessageHandler<StockRejected>
+public class StockRejectedHandler(IReservationRepository reservations) : IMessageHandler<StockRejected>
 {
     public async Task HandleAsync(StockRejected msg, CancellationToken ct)
     {
-        var reservation = await db.Reservations.SingleOrDefaultAsync(r => r.Id == msg.ReservationId, ct);
+        var reservation = await reservations.GetAsync(msg.ReservationId, ct);
         reservation?.Reject(msg.Reason);
     }
 }

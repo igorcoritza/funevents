@@ -109,8 +109,16 @@ This package and the components are documented here only; the prototype implemen
 | **Inventory** | Available tickets per event (`EventStock`) and the holds already granted (`StockHold`) | `GET /v1/events/{code}/availability`; consumes `ReservationRequested` | Publishes `StockReserved` / `StockRejected` |
 | **Reservations** | Reservations and buyers | `POST /v1/events/{code}/reservations`, `GET /v1/reservations/{id}`; consumes `StockReserved` / `StockRejected` | Catalog (HTTP, to validate the event); publishes `ReservationRequested` |
 
-Each service is split into a **Domain** project (business rules; no EF Core, no ASP.NET) and an **Api** project
-(endpoints, handlers, EF Core DbContext, migrations). Examples of rules that live in the domain:
+Each service is split into a **Domain** project (business rules and repository interfaces; no EF Core, no ASP.NET)
+and an **Api** project (endpoints, handlers, EF Core DbContext, repository implementations, migrations).
+
+**Repository pattern.** Endpoints and message handlers never see the `DbContext`: they depend on small repository
+interfaces declared in the Domain project (`IEventRepository`, `IInventoryRepository`, `IReservationRepository`,
+`IBuyerRepository`), implemented with EF Core in `Api/Infrastructure`. Repositories only add and query; they never
+save. Two small abstractions from `FunEvents.Messaging` complete the picture: `IOutbox` (add a message) and
+`IUnitOfWork` (one `SaveChangesAsync` that commits repositories + outbox in a single transaction). HTTP endpoints
+call `IUnitOfWork` once; message handlers never do, because the consumer commits (this is what keeps handlers
+idempotent and atomic, see [idempotency.md](idempotency.md)). Examples of rules that live in the domain:
 
 - `EventStock.TryReserve(qty)`: never lets `Available` go negative.
 - `Reservation.Confirm()` / `Reject()`: only act from `Pending`; a resolved reservation never changes again.
@@ -163,8 +171,8 @@ client gets `503`. Everything else is asynchronous.
 - **One database per service**: `catalogdb`, `inventorydb`, `reservationsdb`.
 - **In development** the three databases live in **one SQL Server container** (cheap and simple). **In production**
   each service points to its own server just by changing its connection string; nothing else changes.
-- **The application does not know the database engine.** Domain, DbContexts and endpoints depend only on
-  EF Core abstractions. The engine is named in exactly one place per service, `Program.cs`
+- **The application does not know the database engine.** Domain, repository interfaces, endpoints and handlers know
+  nothing about it; only the repository implementations and DbContexts use EF Core. The engine is named in exactly one place per service, `Program.cs`
   (`AddSqlServerDbContext`), plus the design-time factory used by `dotnet ef`, and both carry a comment saying so.
   Switching to PostgreSQL means swapping the EF Core provider package, that line, and regenerating the migrations
   (which are provider-specific).

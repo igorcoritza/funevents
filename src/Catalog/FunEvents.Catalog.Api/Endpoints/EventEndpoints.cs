@@ -1,6 +1,5 @@
-using FunEvents.Catalog.Api.Infrastructure;
+using FunEvents.Catalog.Domain;
 using FunEvents.Contracts;
-using Microsoft.EntityFrameworkCore;
 
 namespace FunEvents.Catalog.Api.Endpoints;
 
@@ -8,19 +7,15 @@ public static class EventEndpoints
 {
     public static void MapEventEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/v1/events/{code}", async (string code, CatalogDbContext db, CancellationToken ct) =>
+        app.MapGet("/v1/events/{code}", async (string code, IEventRepository events, CancellationToken ct) =>
         {
             var normalized = code.Trim().ToUpperInvariant();
 
-            var ev = await db.Events
-                .AsNoTracking()
-                .Where(e => e.Code == normalized)
-                .Select(e => new EventResponse(e.Code, e.Name, e.StartsAt, e.Capacity))
-                .SingleOrDefaultAsync(ct);
+            var ev = await events.GetByCodeAsync(normalized, ct);
 
             return ev is null
                 ? Results.Problem(title: "Event not found", detail: $"Event '{code}' does not exist.", statusCode: StatusCodes.Status404NotFound)
-                : Results.Ok(ev);
+                : Results.Ok(new EventResponse(ev.Code, ev.Name, ev.StartsAt, ev.Capacity));
         });
     }
 }

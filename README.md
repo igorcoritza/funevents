@@ -101,8 +101,9 @@ tests/
 docs/                         Architecture and idempotency
 ```
 
-Each service has a **Domain** project (rules, no EF Core or ASP.NET) and an **Api** project (endpoints, handlers,
-DbContext, migrations).
+Each service has a **Domain** project (rules and repository interfaces, no EF Core or ASP.NET) and an **Api** project
+(endpoints, handlers, repository implementations, DbContext, migrations). Endpoints and handlers use repositories,
+never the `DbContext`.
 
 ## Where to change things
 
@@ -110,6 +111,7 @@ DbContext, migrations).
 |---|---|
 | Change the .NET version | `TargetFramework` in `Directory.Build.props` |
 | Change a NuGet version | `Directory.Packages.props` (projects never carry a `Version`) |
+| Add a query or a write to a service | Its repository interface (Domain) and implementation (`Api/Infrastructure`) |
 | Use another database engine | The EF Core provider package and the single `AddSqlServerDbContext` line in each service's `Program.cs` (and `DesignTimeFactory`), then regenerate migrations |
 | Scale a relay | `.WithReplicas(n)` on the relay resource in `AppHost.cs` |
 | Add or change a gateway route | `ReverseProxy` section of `src/FunEvents.Gateway/appsettings.json` |

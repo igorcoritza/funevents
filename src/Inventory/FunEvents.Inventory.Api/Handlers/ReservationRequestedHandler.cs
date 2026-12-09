@@ -1,8 +1,6 @@
 using FunEvents.Contracts;
-using FunEvents.Inventory.Api.Infrastructure;
 using FunEvents.Inventory.Domain;
 using FunEvents.Messaging;
-using Microsoft.EntityFrameworkCore;
 
 namespace FunEvents.Inventory.Api.Handlers;
 
@@ -18,24 +16,24 @@ namespace FunEvents.Inventory.Api.Handlers;
 /// If another instance modified the same EventStock at the same time, SaveChanges throws DbUpdateConcurrencyException
 /// and the consumer retries the handler with fresh data.
 /// </summary>
-public class ReservationRequestedHandler(InventoryDbContext db) : IMessageHandler<ReservationRequested>
+public class ReservationRequestedHandler(IInventoryRepository inventory, IOutbox outbox) : IMessageHandler<ReservationRequested>
 {
     public async Task HandleAsync(ReservationRequested msg, CancellationToken ct)
     {
-        if (await db.Holds.AnyAsync(h => h.ReservationId == msg.ReservationId, ct))
+        if (await inventory.HoldExistsAsync(msg.ReservationId, ct))
             return; // already processed: the reply went out in the original transaction
 
         var code = msg.EventCode.Trim().ToUpperInvariant();
-        var stock = await db.Stocks.SingleOrDefaultAsync(s => s.EventCode == code, ct);
+        var stock = await inventory.GetStockAsync(code, ct);
 
         var granted = stock is not null && stock.TryReserve(msg.Quantity);
         var reason = stock is null ? "Unknown event in inventory"
                    : msg.Quantity <= 0 ? "Invalid quantity"
                    : "Not enough tickets";
 
-        db.Holds.Add(StockHold.Create(msg.ReservationId, code, msg.Quantity, granted));
+        inventory.AddHold(StockHold.Create(msg.ReservationId, code, msg.Quantity, granted));
 
-        if (granted) db.AddToOutbox("reservations", new StockReserved(msg.ReservationId));
-        else db.AddToOutbox("reservations", new StockRejected(msg.ReservationId, reason));
+        if (granted) outbox.Add("reservations", new StockReserved(msg.ReservationId));
+        else outbox.Add("reservations", new StockRejected(msg.ReservationId, reason));
     }
 }

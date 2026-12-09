@@ -1,0 +1,128 @@
+# FunEvents ticket-booking prototype
+
+A small but realistic slice of a ticket-sales system: a **console client** books tickets for an event, through a
+**single web API** made of three microservices (Catalog, Inventory, Reservations) that stay consistent through the
+**outbox/inbox pattern** over **Azure Service Bus**. Everything is orchestrated with **.NET Aspire**.
+
+- Architecture, decisions and diagrams: [docs/architecture.md](docs/architecture.md)
+- Why and how the queue consumers are idempotent: [docs/idempotency.md](docs/idempotency.md)
+
+## Prerequisites
+
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- Docker (Docker Desktop is fine). Aspire starts SQL Server and the Azure Service Bus emulator as containers.
+  The first start downloads the images; on Apple Silicon they run emulated and take longer.
+
+## Run the system
+
+From the repository root:
+
+```bash
+dotnet run --project src/FunEvents.AppHost --launch-profile http
+```
+
+This starts SQL Server (three databases), the Service Bus emulator (two queues), the three services, the two outbox
+relays and the gateway. Databases are migrated and seeded automatically.
+
+- Aspire dashboard (resources, logs, traces): http://localhost:15019
+- Public API (the gateway): **http://localhost:5080**
+
+Seed data: events `ROCK2026` (capacity 100) and `TEATRO2026` (capacity 5); buyers `U001` and `U002`.
+
+Stop it with Ctrl+C.
+
+## Book tickets with the console client
+
+With the system running, in another terminal:
+
+```bash
+dotnet run --project src/FunEvents.Console -- --event ROCK2026 --user U001 --qty 2
+```
+
+The client posts the reservation, receives `202 Accepted` with status `Pending`, then polls until the reservation is
+`Confirmed` or `Rejected` (up to 30 s).
+
+| Option | Meaning |
+|---|---|
+| `--event` | Event code (case-insensitive) |
+| `--user` | Buyer code (case-insensitive) |
+| `--qty` | Number of tickets, 1 to 10 |
+| `--api` | Gateway URL. Default: the `FUNEVENTS_API` environment variable, or `http://localhost:5080` |
+
+Exit codes: `0` confirmed, `1` rejected, `2` error (usage, network, server or timeout).
+
+Try the sold-out case: `TEATRO2026` only has 5 tickets, so the sixth ticket is rejected.
+
+## API
+
+All requests go through the gateway. Errors are `application/problem+json`.
+
+| Method and path | Service | Result |
+|---|---|---|
+| `GET /v1/events/{code}` | Catalog | `200` event, `404` |
+| `GET /v1/events/{code}/availability` | Inventory | `200` available tickets, `404` |
+| `POST /v1/events/{code}/reservations` body `{"userCode":"U001","quantity":2}` | Reservations | `202` + `Location` (status `Pending`), `400` invalid quantity, `404` unknown user or event, `503` Catalog unavailable |
+| `GET /v1/reservations/{id}` | Reservations | `200` (`Pending` / `Confirmed` / `Rejected`), `404` |
+
+```bash
+curl -i -X POST http://localhost:5080/v1/events/ROCK2026/reservations \
+  -H 'Content-Type: application/json' \
+  -d '{"userCode":"U001","quantity":2}'
+```
+
+## Run the tests
+
+Integration tests start the whole system through the AppHost (Docker required) and talk to it only through the
+gateway. Stop the system first: the tests use the same fixed gateway port (5080).
+
+```bash
+dotnet test
+```
+
+They cover the reservation flow, validation errors, **50 parallel reservations over a capacity of 5** (exactly 5
+confirmed) and the **idempotency** of the queue consumers.
+
+## Repository layout
+
+```
+src/
+  FunEvents.AppHost/          Aspire: declares and wires every resource
+  FunEvents.ServiceDefaults/  Shared Aspire defaults (telemetry, health, resilience, service discovery)
+  FunEvents.Gateway/          YARP reverse proxy: the single /v1/* entry point (routes only, no logic)
+  FunEvents.Contracts/        Messages and DTOs shared between services and clients
+  FunEvents.Messaging/        Outbox, inbox, handler contract and queue consumer (EF Core abstractions only)
+  FunEvents.OutboxRelay/      Separate worker that publishes the outbox to Service Bus (one instance per service)
+  FunEvents.Console/          Console client
+  Catalog/                    FunEvents.Catalog.Domain + FunEvents.Catalog.Api
+  Inventory/                  FunEvents.Inventory.Domain + FunEvents.Inventory.Api
+  Reservations/               FunEvents.Reservations.Domain + FunEvents.Reservations.Api
+tests/
+  FunEvents.IntegrationTests/ Aspire-based integration tests
+docs/                         Architecture and idempotency
+```
+
+Each service has a **Domain** project (rules, no EF Core or ASP.NET) and an **Api** project (endpoints, handlers,
+DbContext, migrations).
+
+## Where to change things
+
+| I want to... | Change |
+|---|---|
+| Change the .NET version | `TargetFramework` in `Directory.Build.props` |
+| Change a NuGet version | `Directory.Packages.props` (projects never carry a `Version`) |
+| Use another database engine | The EF Core provider package and the single `AddSqlServerDbContext` line in each service's `Program.cs` (and `DesignTimeFactory`), then regenerate migrations |
+| Scale a relay | `.WithReplicas(n)` on the relay resource in `AppHost.cs` |
+| Add or change a gateway route | `ReverseProxy` section of `src/FunEvents.Gateway/appsettings.json` |
+| Add a migration | `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/<Service>/FunEvents.<Service>.Api --output-dir Infrastructure/Migrations` |
+| Change seed data | The `DbSeeder` of each service (Inventory seeds its own copy of the capacities) |
+
+## Conventions
+
+- Code comments, log messages and all text in the repository are in English.
+- Every queue consumer must be idempotent (see [docs/idempotency.md](docs/idempotency.md)).
+- Services reference each other by business code (`ROCK2026`, `U001`), never by internal Id.
+
+## Known limits
+
+No authentication, payments, cancellation, `Idempotency-Key` header or automatic expiry of `Pending` reservations;
+see [docs/architecture.md](docs/architecture.md#12-known-limits-and-next-steps) for the full list.

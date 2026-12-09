@@ -42,4 +42,10 @@ builder.AddDotnetProject("reservations-relay", relayProject)
     .WaitFor(reservations)
     .WaitFor(bus);
 
+// Punto de entrada único (/v1/*) para todos los clientes. Solo enruta, no tiene lógica.
+builder.AddDotnetProject("gateway", "../FunEvents.Gateway/FunEvents.Gateway.csproj")
+    .WithReference(catalog).WaitFor(catalog)
+    .WithReference(inventory).WaitFor(inventory)
+    .WithReference(reservations).WaitFor(reservations);
+
 builder.Build().Run();

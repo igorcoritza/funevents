@@ -1,3 +1,7 @@
+using FunEvents.Contracts;
+using FunEvents.Reservations.Api.Clients;
+using FunEvents.Reservations.Api.Endpoints;
+using FunEvents.Reservations.Api.Handlers;
 using FunEvents.Reservations.Api.Infrastructure;
 using FunEvents.Messaging;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +20,12 @@ builder.AddSqlServerDbContext<ReservationsDbContext>("reservationsdb");
 // Service Bus: el servicio solo escribe en su outbox (lo publica FunEvents.OutboxRelay)
 // y consume los mensajes de su cola.
 builder.AddAzureServiceBusClient("messaging");
+builder.Services.AddMessageHandler<StockReserved, StockReservedHandler>();
+builder.Services.AddMessageHandler<StockRejected, StockRejectedHandler>();
 builder.Services.AddMessageConsumer<ReservationsDbContext>("reservations");
+
+// Única llamada síncrona: comprobar que el evento existe en Catalog (dirección resuelta por Aspire).
+builder.Services.AddHttpClient<CatalogClient>(c => c.BaseAddress = new Uri("https+http://catalog"));
 
 builder.Services.AddProblemDetails();
 
@@ -24,8 +33,8 @@ var app = builder.Build();
 
 app.UseExceptionHandler();
 app.MapDefaultEndpoints(); // /health y /alive
+app.MapReservationEndpoints();
 
-using (var scope = app.Services.CreateScope())
-    await scope.ServiceProvider.GetRequiredService<ReservationsDbContext>().Database.MigrateAsync();
+await app.MigrateAndSeedAsync();
 
 app.Run();

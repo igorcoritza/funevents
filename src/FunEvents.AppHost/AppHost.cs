@@ -13,7 +13,7 @@ var bus = builder.AddAzureServiceBus("messaging").RunAsEmulator();
 bus.AddServiceBusQueue("inventory-queue", queueName: "inventory");       // recibe ReservationRequested
 bus.AddServiceBusQueue("reservations-queue", queueName: "reservations"); // recibe StockReserved / StockRejected
 
-builder.AddDotnetProject("catalog", "../Catalog/FunEvents.Catalog.Api/FunEvents.Catalog.Api.csproj")
+var catalog = builder.AddDotnetProject("catalog", "../Catalog/FunEvents.Catalog.Api/FunEvents.Catalog.Api.csproj")
     .WithReference(catalogDb)
     .WaitFor(catalogDb);
 
@@ -23,7 +23,8 @@ var inventory = builder.AddDotnetProject("inventory", "../Inventory/FunEvents.In
 
 var reservations = builder.AddDotnetProject("reservations", "../Reservations/FunEvents.Reservations.Api/FunEvents.Reservations.Api.csproj")
     .WithReference(reservationsDb).WaitFor(reservationsDb)
-    .WithReference(bus).WaitFor(bus);
+    .WithReference(bus).WaitFor(bus)
+    .WithReference(catalog).WaitFor(catalog); // llamada HTTP para validar que el evento existe
 
 // Mismo proyecto (FunEvents.OutboxRelay), una instancia por servicio: cada una lee el outbox de SU base de datos.
 // Se escalan por separado con WithReplicas(n).

@@ -13,3 +13,9 @@ public record StockReserved(Guid ReservationId);
 public record StockRejected(Guid ReservationId, string Reason);
 
 public record AvailabilityResponse(string EventCode, int Available);
+
+/// <summary>Cuerpo de POST /v1/events/{code}/reservations.</summary>
+public record CreateReservationRequest(string UserCode, int Quantity);
+
+/// <summary>Estado = Pending | Confirmed | Rejected. RejectionReason solo si Rejected.</summary>
+public record ReservationResponse(Guid Id, string EventCode, string UserCode, int Quantity, string Status, string? RejectionReason);

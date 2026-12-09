@@ -46,6 +46,7 @@ builder.AddDotnetProject("reservations-relay", relayProject)
 builder.AddDotnetProject("gateway", "../FunEvents.Gateway/FunEvents.Gateway.csproj")
     .WithReference(catalog).WaitFor(catalog)
     .WithReference(inventory).WaitFor(inventory)
-    .WithReference(reservations).WaitFor(reservations);
+    .WithReference(reservations).WaitFor(reservations)
+    .WithEndpoint("http", e => e.Port = 5080); // puerto fijo: es la URL que usan por defecto los clientes
 
 builder.Build().Run();

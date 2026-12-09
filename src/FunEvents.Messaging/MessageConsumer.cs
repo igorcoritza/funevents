@@ -7,7 +7,10 @@ using Microsoft.Extensions.Logging;
 namespace FunEvents.Messaging;
 
 /// <summary>
-/// Consume una cola de Service Bus. Para cada mensaje:
+/// Consume una cola de Service Bus de forma IDEMPOTENTE: procesar dos veces el mismo mensaje
+/// tiene el mismo efecto que procesarlo una vez (Service Bus entrega "al menos una vez").
+/// Defensa 1 (aquí, transporte): el Inbox. Defensa 2 (en cada handler, negocio): clave natural.
+/// Para cada mensaje:
 ///   1. Si su MessageId ya está en el Inbox, se completa sin ejecutar nada (era un duplicado).
 ///   2. Si no, se ejecuta el handler, se añade el Inbox y se hace UN SaveChanges: cambios del
 ///      handler + mensajes del outbox + marca del inbox en una única transacción.
